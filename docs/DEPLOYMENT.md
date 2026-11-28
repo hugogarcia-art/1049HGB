@@ -1,0 +1,54 @@
+# Checklist de despliegue — SMART REMARKETING SAAS
+
+## 1. Infraestructura
+- [ ] Servidor Linux (Ubuntu 22.04+).
+- [ ] Docker y Docker Compose instalados.
+- [ ] PostgreSQL 15+ (gestionado o contenedor).
+- [ ] Redis 7+ (para colas en producción).
+- [ ] Object Storage S3-compatible (o disco persistente para `STORAGE_LOCAL_DIR`).
+- [ ] Dominio con HTTPS (Let's Encrypt).
+
+## 2. Variables de entorno
+Copiar `.env.example` (generar desde `.env`) y ajustar:
+- `NODE_ENV=production`
+- `DATABASE_DRIVER=production`
+- `DATABASE_URL=postgresql://...`
+- `REDIS_URL=redis://...`
+- `JWT_SECRET` (32+ bytes hex)
+- `TOKEN_ENCRYPTION_KEY` (64 hex)
+- `META_APP_ID`, `META_APP_SECRET`, `META_SYSTEM_USER_TOKEN`
+- `META_WEBHOOK_VERIFY_TOKEN`
+- `META_EMBEDDED_SIGNUP_CONFIG_ID`
+- `WEB_URL=https://tu-dominio.com`
+- `API_URL=https://api.tu-dominio.com`
+
+## 3. Build
+```bash
+npm run build:core
+npm run build -w @sr/api
+npm run build -w @sr/web
+```
+
+## 4. Migraciones
+La API ejecuta migraciones automáticamente al iniciar (`migrate()`). Verificar logs de arranque.
+
+## 5. Seed inicial
+Definir `SEED_SUPERADMIN_EMAIL` y `SEED_SUPERADMIN_PASSWORD` antes del primer arranque.
+
+## 6. Meta / WhatsApp
+- [ ] App de Meta creada y en modo Live.
+- [ ] Webhook configurado apuntando a `https://api.tu-dominio.com/api/webhooks/whatsapp`.
+- [ ] Verify token coincidente.
+- [ ] Embedded Signup config creado.
+
+## 7. Monitoreo
+- [ ] Logs centralizados (pino/winston).
+- [ ] Health check endpoint (`/api/health`).
+- [ ] Alertas de error (Sentry o similar).
+- [ ] Backups de PostgreSQL diarios.
+
+## 8. Seguridad
+- [ ] CORS restringido a `WEB_URL`.
+- [ ] Rate limiting activo.
+- [ ] Cookies `secure`, `sameSite`.
+- [ ] Secretos fuera del repositorio.

@@ -1,0 +1,38 @@
+{
+  "name": "smart-remarketing",
+  "version": "0.1.0",
+  "private": true,
+  "description": "SaaS multiempresa de captación, CRM y remarketing vía WhatsApp Cloud API",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "build:core": "npm run build -w @sr/shared && npm run build -w @sr/database && npm run build -w @sr/whatsapp-provider",
+    "build": "npm run build:core && npm run build -w @sr/api && npm run build -w @sr/web",
+    "dev": "npm run build:core && concurrently -k -n api,web -c cyan,magenta \"npm run dev -w @sr/api\" \"npm run dev -w @sr/web\"",
+    "dev:api": "npm run build:core && npm run dev -w @sr/api",
+    "dev:web": "npm run dev -w @sr/web",
+    "typecheck": "tsc -p apps/api/tsconfig.json --noEmit && tsc -p apps/web/tsconfig.json --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "db:embed": "node packages/database/scripts/embed-migrations.cjs",
+    "db:reset": "node -e \"require('node:fs').rmSync('.data',{recursive:true,force:true})\""
+  },
+  "devDependencies": {
+    "@types/node": "^24.10.1",
+    "concurrently": "^9.2.1",
+    "drizzle-kit": "^0.31.8",
+    "tsx": "^4.20.6",
+    "typescript": "^5.9.3",
+    "vitest": "^3.2.4"
+  },
+  "engines": {
+    "node": ">=20.19.0"
+  },
+  "allowScripts": {
+    "esbuild@0.25.12": true,
+    "esbuild@0.28.2": true,
+    "esbuild@0.18.20": true
+  }
+}

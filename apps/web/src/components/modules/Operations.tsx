@@ -1,0 +1,774 @@
+'use client';
+
+import { useEffect, useRef, useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  AlertTriangle,
+  Check,
+  CircleCheck,
+  CreditCard,
+  Download,
+  FileText,
+  FolderOpen,
+  Image as ImageIcon,
+  MessageCircle,
+  RefreshCw,
+  Send,
+  Settings,
+  ShieldCheck,
+  Trash2,
+  Upload,
+  UserCog,
+  X,
+} from 'lucide-react';
+import { api, type AuthUser } from '@/lib/api';
+import { bytes, formatDate, formatMoney, formatNumber, STORAGE_MAX_LABEL, WHATSAPP_LIMITS } from '@/lib/format';
+import { useToast } from '../Providers';
+import { Bar, Card, EmptyState, Field, LoadingState, Modal, Notice, PageHeading, Pill } from '../ui';
+
+declare global {
+  interface Window {
+    FB?: any;
+    fbAsyncInit?: () => void;
+  }
+}
+
+/* ------------------------------- Archivos ------------------------------ */
+
+type Media = Record<string, any> & {
+  id: string;
+  filename: string;
+  mimeType: string;
+  sizeBytes: string | number;
+  kind: string;
+  createdAt: string;
+  whatsappMaxBytes?: number;
+  whatsappCompatible?: boolean;
+  note?: string | null;
+};
+
+export function MediaModule() {
+  const { notify } = useToast();
+  const queryClient = useQueryClient();
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [kind, setKind] = useState('document');
+  const media = useQuery({ queryKey: ['media'], queryFn: () => api.get<Media[]>('/media') });
+
+  const upload = useMutation({
+    mutationFn: (file: File) => api.upload<Media & { note?: string | null }>('/media', file, { kind }),
+    onSuccess: (result) => {
+      notify(result.note ?? 'Archivo almacenado correctamente', result.note ? 'error' : 'success');
+      queryClient.invalidateQueries({ queryKey: ['media'] });
+    },
+    onError: (error: Error) => notify(error.message, 'error'),
+  });
+
+  const remove = useMutation({
+    mutationFn: (id: string) => api.delete(`/media/${id}`),
+    onSuccess: () => { notify('Archivo eliminado', 'success'); queryClient.invalidateQueries({ queryKey: ['media'] }); },
+    onError: (error: Error) => notify(error.message, 'error'),
+  });
+
+  const items = media.data ?? [];
+  const used = items.reduce((sum, item) => sum + Number(item.sizeBytes), 0);
+
+  return (
+    <>
+      <PageHeading
+        eyebrow="Biblioteca"
+        title="Archivos multimedia"
+        description={`Almacenamiento de la plataforma hasta ${STORAGE_MAX_LABEL} por archivo. El límite real de envío depende del tipo de archivo en WhatsApp.`}
+        actions={
+          <>
+            <select className="select" value={kind} onChange={(event) => setKind(event.target.value)} aria-label="Tipo de archivo">
+              <option value="image">Imagen</option>
+              <option value="video">Video</option>
+              <option value="audio">Audio</option>
+              <option value="document">Documento</option>
+            </select>
+            <button className="btn btn-primary" type="button" disabled={upload.isPending} onClick={() => fileRef.current?.click()}>
+              <Upload size={14} /> {upload.isPending ? 'Subiendo…' : 'Subir archivo'}
+            </button>
+            <input
+              ref={fileRef}
+              type="file"
+              hidden
+              accept="image/*,video/*,audio/*,.pdf,.doc,.docx,.xls,.xlsx,.txt,.csv"
+              onChange={(event) => {
+                const file = event.target.files?.[0];
+                if (file) upload.mutate(file);
+                event.target.value = '';
+              }}
+            />
+          </>
+        }
+      />
+
+      <Notice>
+        La plataforma admite archivos de hasta <strong>{STORAGE_MAX_LABEL}</strong>, pero WhatsApp Cloud API limita el envío a{' '}
+        <strong>imagen 5 MB, video/audio 16 MB, documento 100 MB y sticker 500 KB</strong>. Un archivo puede almacenarse y no ser apto para envío; la interfaz lo marca expresamente.
+      </Notice>
+
+      <Card title="Límites oficiales por tipo" subtitle="No se eluden ni se falsean los límites de Meta">
+        <div className="grid-3">
+          {Object.entries(WHATSAPP_LIMITS).map(([type, limit]) => (
+            <div key={type} className="glass-subtle" style={{ padding: 11 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <span style={{ fontSize: 11, fontWeight: 700, textTransform: 'capitalize' }}>{type}</span>
+                <Pill color="blue">{limit.label}</Pill>
+              </div>
+            </div>
+          ))}
+        </div>
+      </Card>
+
+      <Card title="Archivos almacenados" subtitle={`${items.length} archivos · ${bytes(used)} usados`}>
+        {media.isLoading ? <LoadingState /> : !items.length ? (
+          <EmptyState title="Biblioteca vacía" description="Sube imágenes, videos o documentos para usarlos en campañas y mensajes." />
+        ) : (
+          <div className="table-wrap">
+            <table className="table">
+              <thead><tr><th>Archivo</th><th>Tipo</th><th>Tamaño</th><th>WhatsApp</th><th>Fecha</th><th>Acciones</th></tr></thead>
+              <tbody>
+                {items.map((item) => (
+                  <tr key={item.id}>
+                    <td>
+                      <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                        {item.kind === 'image' ? <ImageIcon size={14} style={{ color: '#8b5cf6' }} /> : <FileText size={14} style={{ color: '#3b82f6' }} />}
+                        <span style={{ fontSize: 11, fontWeight: 600 }}>{item.filename}</span>
+                      </div>
+                    </td>
+                    <td><span className="badge-soft" style={{ fontSize: 9 }}>{item.kind}</span></td>
+                    <td style={{ fontSize: 11 }}>{bytes(item.sizeBytes)}</td>
+                    <td>
+                      {item.whatsappCompatible === false ? (
+                        <Pill color="red">Excede el límite</Pill>
+                      ) : (
+                        <Pill color="green">Apto para envío</Pill>
+                      )}
+                      {item.note ? <div style={{ fontSize: 9, color: '#f59e0b', marginTop: 4, maxWidth: 220 }}>{item.note}</div> : null}
+                    </td>
+                    <td style={{ fontSize: 10, color: 'var(--muted)' }}>{formatDate(item.createdAt)}</td>
+                    <td>
+                      <div style={{ display: 'flex', gap: 5 }}>
+                        <a className="btn btn-sm" href={api.csvUrl(`/media/${item.id}/download`)} target="_blank" rel="noreferrer" title="Descargar"><Download size={12} /></a>
+                        <button className="btn btn-sm btn-danger" type="button" disabled={remove.isPending} onClick={() => {
+                          if (window.confirm(`¿Eliminar ${item.filename}?`)) remove.mutate(item.id);
+                        }} title="Eliminar"><Trash2 size={12} /></button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </Card>
+    </>
+  );
+}
+
+/* ------------------------------ WhatsApp ------------------------------- */
+
+type WaStatus = {
+  connected: boolean;
+  accounts: Array<Record<string, any> & { id: string; wabaId: string; name: string | null; status: string; qualityRating: string | null; messagingLimit: string | null; throughput: number | null }>;
+  phones: Array<Record<string, any> & { phoneNumberId: string; displayName: string | null; e164: string | null; status: string; qualityRating: string | null; messagingLimit: string | null; webhookSubscribed: boolean | null }>;
+  config: { appId: string | null; configId: string | null; appIdConfigured: boolean; appSecretConfigured: boolean; verifyTokenConfigured: boolean };
+};
+
+export function WhatsappModule() {
+  const { notify } = useToast();
+  const queryClient = useQueryClient();
+  const [connectOpen, setConnectOpen] = useState(false);
+  const [testOpen, setTestOpen] = useState(false);
+  const [signupLoading, setSignupLoading] = useState(false);
+  const [form, setForm] = useState({ code: '', wabaId: '', phoneNumberId: '', displayName: '', redirectUri: '' });
+  const [testForm, setTestForm] = useState({ phoneNumberId: '', to: '', message: '' });
+
+  // Embedded Signup v4 publica waba_id y phone_number_id en un postMessage;
+  // el callback de FB.login solo entrega el código. Los capturamos para no
+  // pedir IDs a mano y para que el formulario llegue listo al usuario.
+  useEffect(() => {
+    const onMessage = (event: MessageEvent) => {
+      if (!event.origin.endsWith('facebook.com')) return;
+      let payload: any;
+      try {
+        payload = typeof event.data === 'string' ? JSON.parse(event.data) : event.data;
+      } catch {
+        return;
+      }
+      if (payload?.type !== 'WA_EMBEDDED_SIGNUP') return;
+      // Formato real: { type, event, data: { waba_id, phone_number_id } }.
+      // En coexistencia phone_number_id suele omitirse; el backend lo descubre.
+      const details = payload.data ?? {};
+      const wabaId = details.waba_id ?? details.wabaId;
+      const phoneNumberId = details.phone_number_id ?? details.phoneNumberId;
+      if (!wabaId && !phoneNumberId) return;
+      setForm((current) => ({
+        ...current,
+        ...(wabaId ? { wabaId: String(wabaId) } : {}),
+        ...(phoneNumberId ? { phoneNumberId: String(phoneNumberId) } : {}),
+      }));
+    };
+    window.addEventListener('message', onMessage);
+    return () => window.removeEventListener('message', onMessage);
+  }, []);
+
+  const status = useQuery({ queryKey: ['whatsapp-status'], queryFn: () => api.get<WaStatus>('/whatsapp/status') });
+  const templates = useQuery({
+    queryKey: ['whatsapp-templates'],
+    queryFn: () => api.get<any[]>('/whatsapp/templates'),
+    enabled: Boolean(status.data?.connected),
+    retry: false,
+  });
+
+  const connect = useMutation({
+    mutationFn: () => api.post('/whatsapp/connect', form),
+    onSuccess: (result: any) => {
+      setConnectOpen(false);
+      notify(result.note ?? 'Cuenta conectada', 'success');
+      queryClient.invalidateQueries({ queryKey: ['whatsapp-status'] });
+    },
+    onError: (error: Error) => notify(error.message, 'error'),
+  });
+
+  async function launchEmbeddedSignup() {
+    const appId = data?.config.appId;
+    if (!appId) {
+      notify('META_APP_ID no está configurado en el servidor', 'error');
+      return;
+    }
+    setSignupLoading(true);
+    // El popup y el exchange deben usar exactamente el mismo redirect_uri;
+    // si no, Meta responde subcode 36008 al cambiar el código por token.
+    const redirectUri = `${window.location.origin}/`;
+    setForm((current) => ({ ...current, redirectUri, wabaId: '', phoneNumberId: '' }));
+    try {
+      if (!window.FB) {
+        await new Promise<void>((resolve, reject) => {
+          const existing = document.getElementById('facebook-jssdk');
+          if (existing) { resolve(); return; }
+          const script = document.createElement('script');
+          script.id = 'facebook-jssdk';
+          script.src = 'https://connect.facebook.net/en_US/sdk.js';
+          script.async = true;
+          script.defer = true;
+          script.onload = () => resolve();
+          script.onerror = () => reject(new Error('No se pudo cargar el SDK de Meta'));
+          document.body.appendChild(script);
+          window.fbAsyncInit = () => {
+            window.FB?.init({ appId, cookie: true, xfbml: false, version: 'v21.0' });
+            resolve();
+          };
+        });
+      }
+      window.FB?.init({ appId, cookie: true, xfbml: false, version: 'v21.0' });
+      window.FB?.login(
+        (response: any) => {
+          setSignupLoading(false);
+          const code = response?.authResponse?.code;
+          if (code) {
+            setForm((current) => ({ ...current, code, redirectUri }));
+            setConnectOpen(true);
+            notify('Datos de Meta recibidos. Revisa los IDs y confirma la conexión.', 'success');
+          } else {
+            notify('El registro fue cancelado o no devolvió código.', 'error');
+          }
+        },
+        {
+          config_id: data?.config.configId ?? undefined,
+          response_type: 'code',
+          override_default_response_type: true,
+          redirect_uri: redirectUri,
+          scope: 'whatsapp_business_management,whatsapp_business_messaging',
+          extras: {
+            setup: {},
+            // Coexistence: el número sigue atendiendo en WhatsApp Business en el
+            // celular y además llega a ReenWhats por WhatsApp Cloud API.
+            featureType: 'whatsapp_business_app_onboarding',
+            sessionInfoVersion: '3',
+          },
+        },
+      );
+    } catch (error) {
+      setSignupLoading(false);
+      notify((error as Error).message, 'error');
+    }
+  }
+
+  const refresh = useMutation({
+    mutationFn: (phoneNumberId: string) => api.post(`/whatsapp/phones/${phoneNumberId}/refresh`),
+    onSuccess: () => { notify('Estado del número actualizado desde Meta', 'success'); queryClient.invalidateQueries({ queryKey: ['whatsapp-status'] }); },
+    onError: (error: Error) => notify(error.message, 'error'),
+  });
+
+  const testSend = useMutation({
+    mutationFn: () => api.post('/whatsapp/test-send', testForm),
+    onSuccess: () => { setTestOpen(false); notify('Mensaje de prueba enviado a través de la API oficial', 'success'); },
+    onError: (error: Error) => notify(error.message, 'error'),
+  });
+
+  if (status.isLoading) return <LoadingState />;
+  const data = status.data;
+
+  return (
+    <>
+      <PageHeading
+        eyebrow="Canal oficial"
+        title="WhatsApp Business"
+        description="Conexión con WhatsApp Business Cloud API de Meta. Sin WhatsApp Web ni métodos no oficiales."
+        actions={
+          <>
+            <button className="btn" type="button" onClick={() => status.refetch()}><RefreshCw size={14} /> Verificar estado</button>
+            <button className="btn" type="button" onClick={launchEmbeddedSignup} disabled={signupLoading}>
+              <MessageCircle size={14} /> {signupLoading ? 'Abriendo Meta…' : 'Embedded Signup'}
+            </button>
+            <button className="btn btn-primary" type="button" onClick={() => setConnectOpen(true)}><MessageCircle size={14} /> Conectar cuenta</button>
+          </>
+        }
+      />
+
+      {!data ? (
+        <Notice>No se pudo consultar el estado de WhatsApp. Revisa la conexión con la API.</Notice>
+      ) : (
+        <>
+          <Card title="Estado de la integración" subtitle="Configuración servidor y cuentas registradas">
+            <div className="grid-3" style={{ marginBottom: 14 }}>
+              {[
+                { label: 'META_APP_ID', value: data.config.appIdConfigured },
+                { label: 'META_APP_SECRET', value: data.config.appSecretConfigured },
+                { label: 'WEBHOOK_VERIFY_TOKEN', value: data.config.verifyTokenConfigured },
+              ].map((item) => (
+                <div key={item.label} className="glass-subtle" style={{ padding: 11, display: 'flex', gap: 8, alignItems: 'center' }}>
+                  {item.value ? <CircleCheck size={15} style={{ color: '#22c55e' }} /> : <X size={15} style={{ color: '#ef4444' }} />}
+                  <span style={{ fontSize: 10, fontFamily: 'monospace' }}>{item.label}</span>
+                  <span style={{ marginLeft: 'auto', fontSize: 9, color: 'var(--muted)' }}>{item.value ? 'configurado' : 'faltante'}</span>
+                </div>
+              ))}
+            </div>
+
+            {!data.connected ? (
+              <Notice>
+                No hay una cuenta conectada. La captura de contactos y el envío no estarán activos hasta completar el Embedded Signup de Meta con credenciales reales. No se simula ninguna conexión.
+              </Notice>
+            ) : (
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: '#86efac', fontSize: 12, fontWeight: 600 }}>
+                <ShieldCheck size={16} /> Cuenta de WhatsApp conectada correctamente
+              </div>
+            )}
+          </Card>
+
+          <div className="grid-2">
+            <Card title="Cuentas WABA" subtitle="Warning Account de WhatsApp Business">
+              {!data.accounts.length ? <EmptyState title="Sin cuentas" description="Conecta tu cuenta desde el botón Conectar cuenta." /> : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
+                  {data.accounts.map((account) => (
+                    <div key={account.id} className="glass-subtle" style={{ padding: 12 }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                        <strong style={{ fontSize: 12 }}>{account.name ?? 'Sin nombre'}</strong>
+                        <Pill color={account.status === 'connected' ? 'green' : 'orange'}>{account.status}</Pill>
+                      </div>
+                      <div style={{ fontSize: 10, color: 'var(--muted)', marginTop: 6, fontFamily: 'monospace' }}>WABA {account.wabaId}</div>
+                      <div style={{ display: 'flex', gap: 12, marginTop: 8, fontSize: 10, color: 'var(--muted)' }}>
+                        <span>Calidad: <strong style={{ color: 'var(--text)' }}>{account.qualityRating ?? '—'}</strong></span>
+                        <span>Límite: <strong style={{ color: 'var(--text)' }}>{account.messagingLimit ?? '—'}</strong></span>
+                        <span>Throughput: <strong style={{ color: 'var(--text)' }}>{account.throughput ?? '—'}</strong></span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </Card>
+
+            <Card title="Números de teléfono" subtitle="Estado real consultado en Graph API">
+              {!data.phones.length ? <EmptyState title="Sin números" description="Los números aparecen tras completar el registro con Meta." /> : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
+                  {data.phones.map((phone) => (
+                    <div key={phone.phoneNumberId} className="glass-subtle" style={{ padding: 12 }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                        <div>
+                          <div style={{ fontSize: 12, fontWeight: 700 }}>{phone.displayName ?? 'Sin nombre'}</div>
+                          <div style={{ fontSize: 10, color: 'var(--muted)', marginTop: 3 }}>{phone.e164 ?? 'Sin número verificado'}</div>
+                        </div>
+                        <button className="btn btn-sm" type="button" disabled={refresh.isPending} onClick={() => refresh.mutate(phone.phoneNumberId)}><RefreshCw size={12} /> Actualizar</button>
+                      </div>
+                      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 9 }}>
+                        <Pill color="blue">ID {phone.phoneNumberId}</Pill>
+                        <Pill color={phone.qualityRating === 'GREEN' ? 'green' : 'orange'}>{phone.qualityRating ?? 'Sin calificación'}</Pill>
+                        <Pill color="violet">{phone.messagingLimit ?? 'Sin límite'}</Pill>
+                        <Pill color={phone.webhookSubscribed ? 'green' : 'red'}>{phone.webhookSubscribed ? 'Webhook activo' : 'Webhook pendiente'}</Pill>
+                      </div>
+                    </div>
+                  ))}
+                  <button className="btn btn-sm" type="button" style={{ alignSelf: 'flex-start' }} onClick={() => {
+                    setTestForm((current) => ({ ...current, phoneNumberId: data.phones[0]?.phoneNumberId ?? '' }));
+                    setTestOpen(true);
+                  }}><Send size={12} /> Enviar mensaje de prueba</button>
+                </div>
+              )}
+            </Card>
+          </div>
+
+          <Card title="Plantillas aprobadas" subtitle="Sincronizadas desde tu WABA" action={<button className="btn btn-sm" type="button" onClick={() => templates.refetch()} disabled={!data.connected}><RefreshCw size={12} /> Actualizar</button>}>
+            {!data.connected ? <EmptyState title="Requiere cuenta conectada" description="Las plantillas se consultan desde la API oficial de Meta tras la conexión." /> : templates.isLoading ? <LoadingState /> : templates.isError ? (
+              <Notice>No se pudieron obtener las plantillas. Verifica el token y los permisos de la cuenta.</Notice>
+            ) : !templates.data?.length ? (
+              <EmptyState title="Sin plantillas aprobadas" description="Crea y aprueba plantillas en el Administrador de WhatsApp de Meta para iniciar conversaciones fuera de la ventana de 24 horas." />
+            ) : (
+              <div className="table-wrap">
+                <table className="table">
+                  <thead><tr><th>Nombre</th><th>Idioma</th><th>Categoría</th><th>Estado</th></tr></thead>
+                  <tbody>
+                    {templates.data.map((template: any, index: number) => (
+                      <tr key={template.id ?? index}>
+                        <td style={{ fontWeight: 600 }}>{template.name}</td>
+                        <td>{template.language ?? '—'}</td>
+                        <td>{template.category ?? '—'}</td>
+                        <td><Pill color={template.status === 'APPROVED' ? 'green' : 'orange'}>{template.status ?? 'UNKNOWN'}</Pill></td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </Card>
+        </>
+      )}
+
+      {connectOpen ? (
+        <Modal title="Conectar WhatsApp Business" subtitle="Pega los datos devueltos por el Embedded Signup de Meta" onClose={() => setConnectOpen(false)}>
+          <Notice>
+            Tu número se escribe dentro de la ventana de Meta (formato <strong>59174802556</strong>, sin + ni espacios) y Meta envía el código a tu WhatsApp Business. Aquí solo se pegan los datos que Meta devuelve; WABA ID y Phone Number ID se llenan automáticamente. El token se guarda cifrado en el servidor.
+          </Notice>
+          <form className="form-grid" style={{ marginTop: 14 }} onSubmit={(event) => { event.preventDefault(); connect.mutate(); }}>
+            <Field label="Código de autorización" full>
+              <input className="input" required minLength={10} value={form.code} onChange={(event) => setForm({ ...form, code: event.target.value })} placeholder="Código del Embedded Signup" />
+            </Field>
+            <Field label="WABA ID" help="Se llena solo; si no aparece, el servidor lo obtiene del token.">
+              <input className="input" value={form.wabaId} onChange={(event) => setForm({ ...form, wabaId: event.target.value })} placeholder="Se completa automáticamente" />
+            </Field>
+            <Field label="Phone Number ID" help="Meta a veces no lo devuelve en coexistencia; el servidor lo descubre.">
+              <input className="input" value={form.phoneNumberId} onChange={(event) => setForm({ ...form, phoneNumberId: event.target.value })} placeholder="Se completa automáticamente" />
+            </Field>
+            <Field label="Nombre visible" full>
+              <input className="input" value={form.displayName} onChange={(event) => setForm({ ...form, displayName: event.target.value })} placeholder="Nombre de tu negocio" />
+            </Field>
+            <div className="full" style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+              <button className="btn" type="button" onClick={() => setConnectOpen(false)}>Cancelar</button>
+              <button className="btn btn-primary" type="submit" disabled={connect.isPending}>{connect.isPending ? 'Conectando…' : 'Conectar cuenta'}</button>
+            </div>
+          </form>
+        </Modal>
+      ) : null}
+
+      {testOpen ? (
+        <Modal title="Mensaje de prueba" subtitle="Se envía realmente a través de WhatsApp Cloud API" onClose={() => setTestOpen(false)}>
+          <form className="form-grid" onSubmit={(event) => { event.preventDefault(); testSend.mutate(); }}>
+            <Field label="Phone Number ID" full>
+              <input className="input" required value={testForm.phoneNumberId} onChange={(event) => setTestForm({ ...testForm, phoneNumberId: event.target.value })} />
+            </Field>
+            <Field label="Destinatario (E.164)" full>
+              <input className="input" required value={testForm.to} onChange={(event) => setTestForm({ ...testForm, to: event.target.value })} placeholder="+59171234567" />
+            </Field>
+            <Field label="Mensaje" full help="Fuera de la ventana de 24 h debe usarse una plantilla aprobada.">
+              <textarea className="input" required rows={3} value={testForm.message} onChange={(event) => setTestForm({ ...testForm, message: event.target.value })} />
+            </Field>
+            <div className="full" style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+              <button className="btn" type="button" onClick={() => setTestOpen(false)}>Cancelar</button>
+              <button className="btn btn-primary" type="submit" disabled={testSend.isPending}><Send size={13} /> {testSend.isPending ? 'Enviando…' : 'Enviar'}</button>
+            </div>
+          </form>
+        </Modal>
+      ) : null}
+    </>
+  );
+}
+
+/* -------------------------------- Equipo -------------------------------- */
+
+export function TeamModule() {
+  const { notify } = useToast();
+  const queryClient = useQueryClient();
+  const [inviteOpen, setInviteOpen] = useState(false);
+  const [form, setForm] = useState({ email: '', fullName: '', password: '', role: 'agent' });
+  const users = useQuery({ queryKey: ['users'], queryFn: () => api.get<any[]>('/users') });
+  const team = useQuery({ queryKey: ['team'], queryFn: () => api.get<any[]>('/team') });
+
+  const invite = useMutation({
+    mutationFn: () => api.post('/users', form),
+    onSuccess: () => {
+      setInviteOpen(false);
+      setForm({ email: '', fullName: '', password: '', role: 'agent' });
+      notify('Usuario creado', 'success');
+      queryClient.invalidateQueries({ queryKey: ['users'] });
+      queryClient.invalidateQueries({ queryKey: ['team'] });
+    },
+    onError: (error: Error) => notify(error.message, 'error'),
+  });
+
+  const role = useMutation({
+    mutationFn: ({ id, role: value }: { id: string; role: string }) => api.patch(`/users/${id}/role`, { role: value }),
+    onSuccess: () => { notify('Rol actualizado', 'success'); queryClient.invalidateQueries({ queryKey: ['team'] }); },
+    onError: (error: Error) => notify(error.message, 'error'),
+  });
+
+  const members = team.data ?? users.data ?? [];
+
+  return (
+    <>
+      <PageHeading
+        eyebrow="Accesos"
+        title="Usuarios y equipo"
+        description="Gestiona los miembros de tu espacio de trabajo y sus roles: admin, supervisor o agente."
+        actions={<button className="btn btn-primary" type="button" onClick={() => setInviteOpen(true)}><UserCog size={14} /> Invitar usuario</button>}
+      />
+      <Card title="Miembros del equipo" subtitle={`${members.length} usuarios en este espacio de trabajo`}>
+        {team.isLoading && users.isLoading ? <LoadingState /> : !members.length ? (
+          <EmptyState title="Sin miembros" description="Crea el primer usuario de tu equipo." />
+        ) : (
+          <div className="table-wrap">
+            <table className="table">
+              <thead><tr><th>Usuario</th><th>Correo</th><th>Rol</th><th>Estado</th></tr></thead>
+              <tbody>
+                {members.map((member: any) => (
+                  <tr key={member.id}>
+                    <td style={{ fontWeight: 600 }}>{member.fullName ?? 'Sin nombre'}</td>
+                    <td>{member.email}</td>
+                    <td>
+                      <select
+                        className="select"
+                        value={member.role ?? 'agent'}
+                        disabled={role.isPending}
+                        onChange={(event) => role.mutate({ id: member.id, role: event.target.value })}
+                      >
+                        <option value="admin">Admin</option>
+                        <option value="supervisor">Supervisor</option>
+                        <option value="agent">Agente</option>
+                      </select>
+                    </td>
+                    <td><Pill color={member.status === 'active' ? 'green' : 'orange'}>{member.status ?? 'activo'}</Pill></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </Card>
+
+      {inviteOpen ? (
+        <Modal title="Invitar usuario" subtitle="Crea una cuenta con contraseña dentro de tu espacio" onClose={() => setInviteOpen(false)}>
+          <form className="form-grid" onSubmit={(event) => { event.preventDefault(); invite.mutate(); }}>
+            <Field label="Nombre completo" full><input className="input" required minLength={2} value={form.fullName} onChange={(event) => setForm({ ...form, fullName: event.target.value })} /></Field>
+            <Field label="Correo electrónico" full><input className="input" type="email" required value={form.email} onChange={(event) => setForm({ ...form, email: event.target.value })} /></Field>
+            <Field label="Contraseña temporal" full><input className="input" type="password" required minLength={8} value={form.password} onChange={(event) => setForm({ ...form, password: event.target.value })} /></Field>
+            <Field label="Rol" full>
+              <select className="select" value={form.role} onChange={(event) => setForm({ ...form, role: event.target.value })}>
+                <option value="admin">Admin</option>
+                <option value="supervisor">Supervisor</option>
+                <option value="agent">Agente</option>
+              </select>
+            </Field>
+            <div className="full" style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+              <button className="btn" type="button" onClick={() => setInviteOpen(false)}>Cancelar</button>
+              <button className="btn btn-primary" type="submit" disabled={invite.isPending}>{invite.isPending ? 'Creando…' : 'Crear usuario'}</button>
+            </div>
+          </form>
+        </Modal>
+      ) : null}
+    </>
+  );
+}
+
+/* ----------------------------- Configuración ---------------------------- */
+
+export function SettingsModule() {
+  const me = useQuery({ queryKey: ['me'], queryFn: () => api.get<AuthUser>('/auth/me') });
+  const status = useQuery({ queryKey: ['whatsapp-status'], queryFn: () => api.get<WaStatus>('/whatsapp/status') });
+
+  if (me.isLoading) return <LoadingState />;
+
+  return (
+    <>
+      <PageHeading eyebrow="Espacio de trabajo" title="Configuración" description="Datos reales de tu empresa y estado de la integración. No hay ajustes decorativos." />
+      <div className="grid-2">
+        <Card title="Datos de la empresa" subtitle="Información registrada en la plataforma">
+          {me.data ? (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 11 }}>
+              {[
+                ['Empresa', me.data.tenant?.name ?? '—'],
+                ['Identificador', me.data.tenant?.slug ?? '—'],
+                ['Moneda', me.data.tenant?.currency ?? '—'],
+                ['Administrador', me.data.fullName],
+                ['Correo', me.data.email],
+                ['Rol', me.data.role],
+              ].map(([label, value]) => (
+                <div key={label} style={{ display: 'flex', justifyContent: 'space-between', gap: 12, borderBottom: '1px solid var(--border-soft)', paddingBottom: 8 }}>
+                  <span style={{ fontSize: 11, color: 'var(--muted)' }}>{label}</span>
+                  <strong style={{ fontSize: 11, textAlign: 'right' }}>{value}</strong>
+                </div>
+              ))}
+            </div>
+          ) : <Notice>No se pudo cargar la información del espacio de trabajo.</Notice>}
+        </Card>
+
+        <Card title="Integración y seguridad" subtitle="Configuración del servidor">
+          {[
+            { icon: ShieldCheck, label: 'Multiempresa (RLS)', value: 'Activo', ok: true },
+            { icon: MessageCircle, label: 'WhatsApp Cloud API', value: status.data?.connected ? 'Conectado' : 'Sin conectar', ok: Boolean(status.data?.connected) },
+            { icon: Settings, label: 'Cifrado de tokens', value: 'AES-256-GCM', ok: true },
+            { icon: CreditCard, label: 'Almacenamiento máximo', value: `${STORAGE_MAX_LABEL} por archivo`, ok: true },
+          ].map((item) => (
+            <div key={item.label} className="glass-subtle" style={{ padding: 11, marginBottom: 8, display: 'flex', gap: 9, alignItems: 'center' }}>
+              <item.icon size={15} style={{ color: item.ok ? '#22c55e' : '#f59e0b' }} />
+              <span style={{ fontSize: 11, flex: 1 }}>{item.label}</span>
+              <Pill color={item.ok ? 'green' : 'orange'}>{item.value}</Pill>
+            </div>
+          ))}
+          <div className="field-help" style={{ marginTop: 12 }}>
+            Las credenciales de Meta nunca se muestran en la interfaz. Para modificar la configuración del servidor actualiza el archivo <code>.env</code> y reinicia la API.
+          </div>
+        </Card>
+      </div>
+    </>
+  );
+}
+
+/* ------------------------------ Facturación ----------------------------- */
+
+type Billing = {
+  subscription: Record<string, any> & { planKey: string; status: string };
+  plan: Record<string, any> & { key: string; name: string; limits: Record<string, number | null>; features: string[]; priceAmount: string | null; currency: string } | null;
+  availablePlans: Array<{ key: string; name: string; features: string[]; currency: string }>;
+  usage: { users: number; contacts: number; campaigns: number; storageBytes: number };
+  limits: Record<string, number | null>;
+};
+
+export function BillingModule() {
+  const { notify } = useToast();
+  const queryClient = useQueryClient();
+  const billing = useQuery({ queryKey: ['billing'], queryFn: () => api.get<Billing>('/billing') });
+  const usage = useQuery({ queryKey: ['usage'], queryFn: () => api.get<any[]>('/usage') });
+
+  const changePlan = useMutation({
+    mutationFn: (planKey: string) => api.patch('/billing/plan', { planKey }),
+    onSuccess: () => { notify('Plan actualizado', 'success'); queryClient.invalidateQueries({ queryKey: ['billing'] }); },
+    onError: (error: Error) => notify(error.message, 'error'),
+  });
+
+  const sandboxCheckout = useMutation({
+    mutationFn: async (planKey: string) => {
+      const intent: any = await api.post('/billing/checkout', { planKey });
+      await api.post(`/billing/payments/${intent.id}/confirm`);
+      return intent;
+    },
+    onSuccess: () => { notify('Pago sandbox confirmado y plan activado', 'success'); queryClient.invalidateQueries({ queryKey: ['billing'] }); },
+    onError: (error: Error) => notify(error.message, 'error'),
+  });
+
+  if (billing.isLoading) return <LoadingState />;
+  if (!billing.data) return <Notice>No se pudo cargar la información de facturación.</Notice>;
+  const data = billing.data;
+
+  const usageRows = [
+    { key: 'contacts', label: 'Contactos', value: data.usage.contacts, max: data.limits.contacts },
+    { key: 'users', label: 'Usuarios', value: data.usage.users, max: data.limits.users },
+    { key: 'campaigns', label: 'Campañas', value: data.usage.campaigns, max: data.limits.campaigns },
+    { key: 'storageBytes', label: 'Almacenamiento', value: data.usage.storageBytes, max: data.limits.storageBytes },
+  ];
+
+  return (
+    <>
+      <PageHeading eyebrow="Plan y recursos" title="Suscripción y facturación" description="Plan contratado, límites reales y consumo actual de tu espacio de trabajo." />
+      <div className="grid-2">
+        <Card title="Plan actual" subtitle={`Suscripción: ${data.subscription.status}`} action={<CreditCard size={16} style={{ color: '#8b5cf6' }} />}>
+          {data.plan ? (
+            <>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
+                <h2 style={{ margin: 0, fontSize: 28, fontWeight: 800 }}>{data.plan.name}</h2>
+                <strong style={{ fontSize: 16 }}>{data.plan.priceAmount ? formatMoney(data.plan.priceAmount, data.plan.currency) : '—'}</strong>
+              </div>
+              <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap', marginTop: 12 }}>
+                {(data.plan.features ?? []).map((feature: string) => <Pill key={feature} color="violet">{feature}</Pill>)}
+              </div>
+            </>
+          ) : <EmptyState title="Sin plan asignado" description="Selecciona un plan para activar tu suscripción." />}
+        </Card>
+
+        <Card title="Uso del espacio de trabajo" subtitle="Valores reales consultados en la base de datos">
+          {usageRows.map((row) => (
+            <div key={row.key} style={{ marginBottom: 13 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, marginBottom: 5 }}>
+                <span>{row.label}</span>
+                <span style={{ color: 'var(--muted)' }}>
+                  {row.key === 'storageBytes' ? bytes(row.value) : formatNumber(row.value)} / {row.max == null ? 'ilimitado' : row.key === 'storageBytes' ? bytes(row.max) : formatNumber(row.max)}
+                </span>
+              </div>
+              <Bar value={row.value} max={row.max == null ? row.value || 1 : row.max} />
+            </div>
+          ))}
+        </Card>
+      </div>
+
+      <Card title="Cambiar de plan" subtitle="El cambio se aplica de inmediato en tu suscripción">
+        <div className="grid-3">
+          {data.availablePlans.map((plan) => (
+            <div key={plan.key} className="glass-subtle" style={{ padding: 14 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <strong style={{ fontSize: 13 }}>{plan.name}</strong>
+                {data.subscription.planKey === plan.key ? <Pill color="green">Actual</Pill> : null}
+              </div>
+              <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', margin: '10px 0' }}>
+                {plan.features.map((feature: string) => <span key={feature} className="badge-soft" style={{ fontSize: 9 }}>{feature}</span>)}
+              </div>
+              <button
+                className="btn btn-sm"
+                type="button"
+                disabled={data.subscription.planKey === plan.key || changePlan.isPending}
+                onClick={() => { if (window.confirm(`¿Cambiar al plan ${plan.name}?`)) changePlan.mutate(plan.key); }}
+              >
+                {data.subscription.planKey === plan.key ? <><Check size={12} /> Plan actual</> : 'Seleccionar plan'}
+              </button>
+              {data.subscription.planKey !== plan.key ? (
+                <button
+                  className="btn btn-sm"
+                  type="button"
+                  style={{ marginTop: 6 }}
+                  disabled={sandboxCheckout.isPending}
+                  onClick={() => { if (window.confirm(`¿Simular pago sandbox para ${plan.name}?`)) sandboxCheckout.mutate(plan.key); }}
+                >
+                  {sandboxCheckout.isPending ? 'Procesando…' : 'Pagar (sandbox)'}
+                </button>
+              ) : null}
+            </div>
+          ))}
+        </div>
+      </Card>
+
+      <Card title="Historial de uso" subtitle="Registros de consumo por período">
+        {usage.isLoading ? <LoadingState /> : !usage.data?.length ? (
+          <EmptyState title="Sin registros de uso" description="El uso se acumula a medida que se registran mensajes y contactos." />
+        ) : (
+          <div className="table-wrap">
+            <table className="table">
+              <thead><tr><th>Período</th><th>Métrica</th><th>Cantidad</th></tr></thead>
+              <tbody>
+                {usage.data.map((record: any) => (
+                  <tr key={record.id}>
+                    <td>{formatDate(record.periodStart)}</td>
+                    <td>{record.metric ?? '—'}</td>
+                    <td>{formatNumber(record.quantity ?? record.value ?? 0)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </Card>
+
+      <Notice>
+        <AlertTriangle size={13} /> Los costes reales de Meta (conversaciones y plantillas) dependen del país, categoría y facturación de tu cuenta. Deben consultarse en el panel de facturación de Meta; esta plataforma no los estima ni los inventa.
+      </Notice>
+    </>
+  );
+}
