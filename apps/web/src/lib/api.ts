@@ -2,7 +2,7 @@
  * Cliente HTTP de la web. Todas las peticiones van al mismo backend con
  * credenciales (cookie httpOnly). Nunca se guarda un token en el navegador.
  */
-const BASE = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000';
+const BASE = process.env.NEXT_PUBLIC_API_URL ?? '';
 
 export class ApiError extends Error {
   constructor(

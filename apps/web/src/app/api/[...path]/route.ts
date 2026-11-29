@@ -23,4 +23,4 @@ async function handler(request: NextRequest, context: { params: Promise<{ path: 
   return new NextResponse(await upstream.arrayBuffer(), { status: upstream.status, headers: responseHeaders });
 }
 
-export { handler as GET, handler as POST, handler as PATCH, handler as DELETE };
+export { handler as GET, handler as POST, handler as PUT, handler as PATCH, handler as DELETE };

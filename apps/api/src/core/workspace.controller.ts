@@ -38,7 +38,21 @@ export class WorkspaceController {
 
   @Get('whatsapp/status')
   whatsappStatus(@CurrentUser() user: AuthUser) {
-    return this.workspace.whatsappStatus(requireTenant(user));
+    if (!user.tenantId) {
+      return {
+        connected: false,
+        accounts: [],
+        phones: [],
+        config: {
+          appId: process.env.META_APP_ID ?? null,
+          configId: process.env.META_EMBEDDED_SIGNUP_CONFIG_ID ?? null,
+          appIdConfigured: Boolean(process.env.META_APP_ID),
+          appSecretConfigured: Boolean(process.env.META_APP_SECRET),
+          verifyTokenConfigured: Boolean(process.env.META_WEBHOOK_VERIFY_TOKEN),
+        },
+      };
+    }
+    return this.workspace.whatsappStatus(user.tenantId);
   }
 
   @Post('whatsapp/connect')

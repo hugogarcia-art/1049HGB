@@ -37,6 +37,8 @@
   ],
   "exclude": [
     "node_modules",
-    "legacy-ui"
+    "legacy-ui",
+    "app_bigpickle",
+    "lib"
   ]
 }
