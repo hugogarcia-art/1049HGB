@@ -233,6 +233,9 @@ CREATE TABLE "whatsapp_bulk_sends" (
 --> statement-breakpoint
 ALTER TABLE "users" ADD COLUMN "public_id" serial NOT NULL;--> statement-breakpoint
 ALTER TABLE "users" ADD COLUMN "username" text;--> statement-breakpoint
+CREATE SEQUENCE IF NOT EXISTS users_public_id_seq;--> statement-breakpoint
+ALTER TABLE "users" ALTER COLUMN "public_id" SET DEFAULT nextval('users_public_id_seq');--> statement-breakpoint
+ALTER SEQUENCE users_public_id_seq OWNED BY users.public_id;--> statement-breakpoint
 ALTER TABLE "ad_campaign_variants" ADD CONSTRAINT "ad_campaign_variants_tenant_id_tenants_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "public"."tenants"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "ad_campaign_variants" ADD CONSTRAINT "ad_campaign_variants_campaign_id_ad_campaigns_id_fk" FOREIGN KEY ("campaign_id") REFERENCES "public"."ad_campaigns"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "ad_campaign_variants" ADD CONSTRAINT "ad_campaign_variants_image_media_id_media_files_id_fk" FOREIGN KEY ("image_media_id") REFERENCES "public"."media_files"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
@@ -287,5 +290,13 @@ CREATE INDEX "whatsapp_bulk_sends_status_idx" ON "whatsapp_bulk_sends" USING btr
 CREATE UNIQUE INDEX "users_username_unique" ON "users" USING btree ("username");--> statement-breakpoint
 CREATE UNIQUE INDEX "users_public_id_unique" ON "users" USING btree ("public_id");
 --> statement-breakpoint
-ALTER SEQUENCE users_public_id_seq RESTART WITH 150000;
+SELECT setval(
+	'users_public_id_seq',
+	GREATEST(
+		COALESCE((SELECT MAX(public_id) FROM users), 149999) + 1,
+		(SELECT CASE WHEN is_called THEN last_value + 1 ELSE last_value END FROM users_public_id_seq),
+		150000
+	),
+	false
+);
 --> statement-breakpoint

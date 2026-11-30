@@ -8,6 +8,7 @@ import { sql } from 'drizzle-orm';
 import postgres from 'postgres';
 import * as schema from './schema';
 import { migrations } from './migrations.generated';
+import { executeMigrationStatement } from './migration-runner';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -121,7 +122,13 @@ export function migrate(): Promise<void> {
         await db.transaction(async (tx: any) => {
           for (const statement of migration.split('--> statement-breakpoint')) {
             const trimmed = statement.trim();
-            if (trimmed) await tx.execute(sql.raw(trimmed));
+            if (trimmed) {
+              await executeMigrationStatement(
+                (query) => tx.execute(sql.raw(query)),
+                trimmed,
+                id,
+              );
+            }
           }
           await tx.execute(sql.raw(`INSERT INTO sr_migrations (id) VALUES ('${id}')`));
         });

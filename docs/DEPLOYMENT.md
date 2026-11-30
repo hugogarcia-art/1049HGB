@@ -31,6 +31,7 @@ npm run build -w @sr/web
 
 ## 4. Migraciones
 La API ejecuta migraciones automáticamente al iniciar (`migrate()`). Verificar logs de arranque.
+Si el esquema ya contiene objetos de una migración no registrada, el runner tolera duplicados de objetos DDL; otros errores siguen cancelando el arranque.
 
 ## 5. Seed inicial
 Definir `SEED_SUPERADMIN_EMAIL` y `SEED_SUPERADMIN_PASSWORD` antes del primer arranque.
