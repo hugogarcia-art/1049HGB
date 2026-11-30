@@ -1,6 +1,6 @@
 import { Body, Controller, Delete, Get, Param, Patch, Post, Query, Req, Res, UseGuards } from '@nestjs/common';
 import type { Request, Response } from 'express';
-import { withPlatform, users, tenantMemberships } from '@sr/database';
+import { withPlatform, users, tenantMemberships, tenants, roles, userRoles, subscriptions } from '@sr/database';
 import { and, eq } from 'drizzle-orm';
 import bcrypt from 'bcryptjs';
 import { AuthGuard, CurrentUser, requireTenant, RolesGuard, Roles, type AuthUser } from '../auth/guards';
@@ -188,6 +188,34 @@ export class WorkspaceController {
         .returning();
       await tx.insert(tenantMemberships).values({ tenantId: requireTenant(user), userId: created.id, roleKey: data.role });
       return { id: created.id, email: created.email, fullName: created.fullName, role: data.role };
+    });
+  }
+
+  @Post('workspace/create')
+  async createWorkspaceForUser(@CurrentUser() user: AuthUser) {
+    return withPlatform(async (tx) => {
+      // Si ya tiene tenant, devolverlo
+      if (user.tenantId) {
+        const [t] = await tx.select().from(tenants).where(eq(tenants.id, user.tenantId)).limit(1);
+        if (t) return { id: t.id, name: t.name, slug: t.slug, alreadyExisted: true };
+      }
+      // Crear un tenant por defecto para el usuario
+      const [tenant] = await tx
+        .insert(tenants)
+        .values({ name: 'Mi Espacio de Trabajo', slug: `workspace-${Date.now()}` })
+        .returning();
+
+      await tx.insert(tenantMemberships).values({ tenantId: tenant.id, userId: user.id, roleKey: 'admin' });
+
+      const adminRole = await tx.select().from(roles).where(eq(roles.key, 'admin')).limit(1);
+      if (adminRole[0]) await tx.insert(userRoles).values({ userId: user.id, roleId: adminRole[0].id });
+
+      await tx.insert(subscriptions).values({ tenantId: tenant.id, planKey: 'starter', status: 'trialing' });
+
+      // Actualizar el usuario con el tenantId
+      await tx.update(users).set({ tenantId: tenant.id }).where(eq(users.id, user.id));
+
+      return { id: tenant.id, name: tenant.name, slug: tenant.slug, created: true };
     });
   }
 

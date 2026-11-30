@@ -2,11 +2,11 @@ import { z } from 'zod';
 import { CAMPAIGN_STATUSES, COMMERCIAL_STAGES, CONSENT_STATUSES, CONTACT_CLASSIFICATIONS, ROLES } from './constants';
 
 export const loginSchema = z.object({
-  email: z.email().max(255),
+  identifier: z.string().min(1).max(255),
   password: z.string().min(8).max(128),
 });
 
-export const registerSchema = loginSchema.extend({
+export const registerSchema = z.object({
   companyName: z.string().min(2).max(120),
   slug: z
     .string()
@@ -14,6 +14,9 @@ export const registerSchema = loginSchema.extend({
     .max(60)
     .regex(/^[a-z0-9-]+$/),
   fullName: z.string().min(2).max(120),
+  email: z.email().max(255),
+  username: z.string().min(2).max(60).regex(/^[a-zA-Z0-9_]+$/).optional(),
+  password: z.string().min(8).max(128),
 });
 
 export const contactCreateSchema = z.object({

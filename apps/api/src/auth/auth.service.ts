@@ -21,8 +21,12 @@ export class AuthService {
     return withPlatform(async (tx) => {
       const existingTenant = await tx.select().from(tenants).where(eq(tenants.slug, data.slug)).limit(1);
       if (existingTenant.length) throw new ConflictException('El identificador de empresa ya está en uso');
-      const existingUser = await tx.select().from(users).where(eq(users.email, data.email)).limit(1);
+      const existingUser = await tx.select().from(users).where(eq(users.email, data.email.toLowerCase())).limit(1);
       if (existingUser.length) throw new ConflictException('El correo ya está registrado');
+      if (data.username) {
+        const existingUsername = await tx.select().from(users).where(eq(users.username, data.username)).limit(1);
+        if (existingUsername.length) throw new ConflictException('El nombre de usuario ya está en uso');
+      }
 
       const [tenant] = await tx
         .insert(tenants)
@@ -34,6 +38,7 @@ export class AuthService {
         .values({
           tenantId: tenant.id,
           email: data.email.toLowerCase(),
+          username: data.username ?? null,
           fullName: data.fullName,
           passwordHash: await bcrypt.hash(data.password, 12),
           isSuperAdmin: false,
@@ -47,8 +52,10 @@ export class AuthService {
 
       const authUser: AuthUser = {
         id: user.id,
+        publicId: user.publicId ?? null,
         tenantId: tenant.id,
         email: user.email,
+        username: user.username ?? null,
         role: 'admin',
         isSuperAdmin: false,
       };
@@ -59,11 +66,18 @@ export class AuthService {
   private async authenticate(input: unknown) {
     const data = loginSchema.parse(input);
     return withPlatform(async (tx) => {
-      const [user] = await tx
-        .select()
-        .from(users)
-        .where(eq(users.email, data.email.toLowerCase()))
-        .limit(1);
+      const identifier = data.identifier.trim();
+      let user: any;
+      if (/^\d+$/.test(identifier)) {
+        const [row] = await tx.select().from(users).where(eq(users.publicId, Number(identifier))).limit(1);
+        user = row;
+      } else if (identifier.includes('@')) {
+        const [row] = await tx.select().from(users).where(eq(users.email, identifier.toLowerCase())).limit(1);
+        user = row;
+      } else {
+        const [row] = await tx.select().from(users).where(eq(users.username, identifier)).limit(1);
+        user = row;
+      }
       if (!user || user.status !== 'active') throw new UnauthorizedException('Credenciales inválidas');
       const ok = await bcrypt.compare(data.password, user.passwordHash);
       if (!ok) throw new UnauthorizedException('Credenciales inválidas');
@@ -82,8 +96,10 @@ export class AuthService {
 
       const authUser: AuthUser = {
         id: user.id,
+        publicId: user.publicId ?? null,
         tenantId: user.tenantId,
         email: user.email,
+        username: user.username ?? null,
         role: user.isSuperAdmin ? 'superadmin' : role,
         isSuperAdmin: user.isSuperAdmin,
       };

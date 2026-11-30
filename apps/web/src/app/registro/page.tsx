@@ -8,7 +8,8 @@ import { api, ApiError } from '@/lib/api';
 
 export default function RegisterPage() {
   const router = useRouter();
-  const [form, setForm] = useState({ companyName: '', fullName: '', email: '', password: '' });
+  const [form, setForm] = useState({ companyName: '', fullName: '', email: '', username: '', password: '' });
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
@@ -101,6 +102,10 @@ export default function RegisterPage() {
             </div>
           </div>
           <div style={{ gridColumn: '1 / -1' }}>
+            <label className="label">Nombre de usuario (opcional)</label>
+            <input className="input" value={form.username} onChange={(e) => set('username', e.target.value)} placeholder="mi_usuario" />
+          </div>
+          <div style={{ gridColumn: '1 / -1' }}>
             <label className="label">Correo electrónico</label>
             <div style={{ position: 'relative' }}>
               <Mail size={15} style={{ position: 'absolute', left: 12, top: 13, color: 'var(--muted)' }} />
@@ -109,7 +114,12 @@ export default function RegisterPage() {
           </div>
           <div style={{ gridColumn: '1 / -1' }}>
             <label className="label">Contraseña</label>
-            <input className="input" type="password" required minLength={8} value={form.password} onChange={(e) => set('password', e.target.value)} placeholder="Mínimo 8 caracteres" />
+            <div style={{ position: 'relative' }}>
+              <input className="input" type={showPassword ? 'text' : 'password'} required minLength={8} value={form.password} onChange={(e) => set('password', e.target.value)} placeholder="Mínimo 8 caracteres" style={{ paddingRight: 40 }} />
+              <button type="button" onClick={() => setShowPassword((v) => !v)} style={{ position: 'absolute', right: 8, top: 9, background: 'none', border: 0, color: 'var(--muted)', cursor: 'pointer', padding: 4 }}>
+                {showPassword ? 'Ocultar' : 'Ver'}
+              </button>
+            </div>
           </div>
           <button className="btn btn-primary" type="submit" disabled={loading} style={{ gridColumn: '1 / -1', padding: '12px 16px', marginTop: 4 }}>
             {loading ? 'Creando espacio…' : 'Crear cuenta'} <ArrowRight size={15} />

@@ -8,6 +8,7 @@ import {
   numeric,
   pgTable,
   primaryKey,
+  serial,
   text,
   timestamp,
   unique,
@@ -45,7 +46,9 @@ export const users = pgTable(
   'users',
   {
     id: uuid('id').primaryKey().defaultRandom(),
+    publicId: serial('public_id'),
     tenantId: uuid('tenant_id'),
+    username: text('username'),
     email: text('email').notNull(),
     fullName: text('full_name').notNull(),
     passwordHash: text('password_hash').notNull(),
@@ -56,6 +59,8 @@ export const users = pgTable(
   },
   (table) => [
     uniqueIndex('users_email_unique').on(table.email),
+    uniqueIndex('users_username_unique').on(table.username),
+    uniqueIndex('users_public_id_unique').on(table.publicId),
     index('users_tenant_idx').on(table.tenantId),
   ],
 );

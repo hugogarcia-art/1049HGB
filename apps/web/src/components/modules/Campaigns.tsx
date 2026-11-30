@@ -33,6 +33,7 @@ export function CampaignsModule({ initialSegment = '' }: { initialSegment?: stri
   const [statsId, setStatsId] = useState<string | null>(null);
   const [form, setForm] = useState({ name: '', type: 'template', segmentId: initialSegment, templateName: '', body: '', mediaId: '', rateLimitPerMinute: 60, scheduledAt: '' });
   const [uploadingMedia, setUploadingMedia] = useState(false);
+  const [dragging, setDragging] = useState(false);
 
   useEffect(() => {
     if (initialSegment) {
@@ -248,19 +249,43 @@ export function CampaignsModule({ initialSegment = '' }: { initialSegment?: stri
             <Field label="Mensaje base (referencia interna)" full>
               <textarea className="input" rows={3} value={form.body} onChange={(event) => setForm({ ...form, body: event.target.value })} placeholder="Texto de referencia de la campaña" maxLength={4096} style={{ resize: 'vertical' }} />
             </Field>
-            <Field label="Archivo multimedia (opcional)" full help="Sube un archivo desde tu computadora (imagen, video, PDF, Word, PowerPoint) o selecciona uno ya subido.">
-              <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 8 }}>
+            <Field label="Archivo multimedia (opcional)" full help="Arrastra y suelta un archivo (imagen, video, PDF, Word, PowerPoint) o selecciónalo.">
+              <div
+                onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
+                onDragLeave={() => setDragging(false)}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  setDragging(false);
+                  const file = e.dataTransfer.files?.[0];
+                  if (file) void handleMediaUpload(file);
+                }}
+                style={{
+                  border: `2px dashed ${dragging ? 'rgba(59,130,246,0.6)' : 'var(--border)'}`,
+                  borderRadius: 12,
+                  padding: 16,
+                  textAlign: 'center',
+                  background: dragging ? 'rgba(59,130,246,0.08)' : 'var(--glass)',
+                  marginBottom: 8,
+                  transition: 'all 160ms ease',
+                  cursor: 'pointer',
+                }}
+                onClick={() => document.getElementById('media-file-input')?.click()}
+              >
+                <div style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 6 }}>
+                  {uploadingMedia ? 'Subiendo…' : 'Arrastra aquí o haz clic para seleccionar'}
+                </div>
                 <input
+                  id="media-file-input"
                   type="file"
                   accept="image/*,video/*,audio/*,.pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx"
                   disabled={uploadingMedia}
+                  style={{ display: 'none' }}
                   onChange={(event) => {
                     const file = event.target.files?.[0];
                     if (file) void handleMediaUpload(file);
                     event.target.value = '';
                   }}
                 />
-                {uploadingMedia ? <span style={{ fontSize: 10, color: 'var(--muted)' }}>Subiendo…</span> : null}
               </div>
               <select className="select" value={form.mediaId} onChange={(event) => setForm({ ...form, mediaId: event.target.value })}>
                 <option value="">Sin archivo (solo texto/plantilla)</option>
@@ -268,6 +293,23 @@ export function CampaignsModule({ initialSegment = '' }: { initialSegment?: stri
                   <option key={file.id} value={file.id}>{file.filename} · {file.kind} · {Math.round(file.sizeBytes / 1024)} KB</option>
                 ))}
               </select>
+              {/* Vista previa */}
+              {form.mediaId ? (
+                <div className="glass-subtle" style={{ padding: 10, marginTop: 8 }}>
+                  <div style={{ fontSize: 10, color: 'var(--muted)', marginBottom: 6 }}>Vista previa del archivo</div>
+                  {(() => {
+                    const f = (media.data ?? []).find((x: any) => x.id === form.mediaId);
+                    if (!f) return null;
+                    if (f.kind === 'image') {
+                      return <img src={api.csvUrl(`/media/${f.id}/download`)} alt={f.filename} style={{ maxWidth: '100%', borderRadius: 8, maxHeight: 160, objectFit: 'cover' }} />;
+                    }
+                    if (f.kind === 'video') {
+                      return <video src={api.csvUrl(`/media/${f.id}/download`)} controls style={{ maxWidth: '100%', borderRadius: 8, maxHeight: 160 }} />;
+                    }
+                    return <div style={{ fontSize: 11, color: 'var(--text)' }}>📄 {f.filename} ({f.kind})</div>;
+                  })()}
+                </div>
+              ) : null}
               {form.mediaId ? (
                 <div className="glass-subtle" style={{ padding: 8, marginTop: 8, fontSize: 10, color: 'var(--muted)' }}>
                   Archivo seleccionado: {(media.data ?? []).find((f: any) => f.id === form.mediaId)?.filename ?? '—'}

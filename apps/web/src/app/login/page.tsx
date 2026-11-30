@@ -8,7 +8,7 @@ import { api, ApiError } from '@/lib/api';
 
 export default function LoginPage() {
   const router = useRouter();
-  const [email, setEmail] = useState('');
+  const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [show, setShow] = useState(false);
   const [error, setError] = useState('');
@@ -22,7 +22,7 @@ export default function LoginPage() {
     setError('');
     setLoading(true);
     try {
-      await api.post('/auth/login', { email, password });
+      await api.post('/auth/login', { identifier, password });
       router.replace('/dashboard');
       router.refresh();
     } catch (err) {
@@ -75,7 +75,7 @@ export default function LoginPage() {
 
           <form onSubmit={submit} style={{ display: 'flex', flexDirection: 'column', gap: 13 }}>
             <div>
-              <label className="label">Correo electrónico</label>
+              <label className="label">Correo, usuario o ID</label>
               <div style={{ position: 'relative' }}>
                 <Mail size={15} style={{ position: 'absolute', left: 12, top: 13, color: 'var(--muted)' }} />
                 <input
@@ -83,10 +83,10 @@ export default function LoginPage() {
                   style={{ paddingLeft: 36 }}
                   type="email"
                   required
-                  value={email}
-                  onChange={(event) => setEmail(event.target.value)}
-                  placeholder="tu@empresa.com"
-                  autoComplete="email"
+                  value={identifier}
+                  onChange={(event) => setIdentifier(event.target.value)}
+                  placeholder="tu@empresa.com, usuario o 150000"
+                  autoComplete="username"
                 />
               </div>
             </div>

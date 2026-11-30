@@ -25,10 +25,12 @@ import { AutomationsModule } from './modules/Automations';
 import { SegmentsModule } from './modules/Segments';
 import { AnalyticsModule } from './modules/Analytics';
 import { MediaModule, WhatsappModule, TeamModule, SettingsModule, BillingModule } from './modules/Operations';
+import { ProfileModule } from './modules/Profile';
 import { ReenAdsModule } from './modules/ReenAds';
 import { ReenManagerModule } from './modules/ReenManager';
 import { AdminModule } from './modules/Admin';
 import { LoadingState } from './ui';
+import { GlobalSearch } from './GlobalSearch';
 
 export { type Section } from '@/lib/sections';
 
@@ -74,6 +76,8 @@ export function AppShell({ section, initialSearch = '', initialSegment = '' }: {
     switch (section) {
       case 'dashboard':
         return <DashboardModule />;
+      case 'perfil':
+        return <ProfileModule />;
       case 'contactos':
         return <ContactsModule initialSearch={initialSearch} />;
       case 'crm':
@@ -216,6 +220,7 @@ export function AppShell({ section, initialSearch = '', initialSegment = '' }: {
         </header>
         <div className="page-content">{renderModule()}</div>
       </div>
+      <GlobalSearch />
     </div>
   );
 }

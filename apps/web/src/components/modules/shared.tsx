@@ -35,9 +35,11 @@ export function ContactDrawer({ id, onClose }: { id: string; onClose: () => void
   const queryClient = useQueryClient();
   const { notify } = useToast();
   const [note, setNote] = useState('');
+  const [reply, setReply] = useState('');
   const [tab, setTab] = useState<'resumen' | 'mensajes' | 'notas'>('resumen');
 
-  const contact = useQuery({ queryKey: ['contact', id], queryFn: () => api.get<ContactDetail>(`/contacts/${id}`) });
+  const contact = useQuery({ queryKey: ['contact', id], queryFn: () => api.get<ContactDetail>(`/contacts/${id}`), refetchInterval: 5000 });
+  const waStatus = useQuery({ queryKey: ['whatsapp-status'], queryFn: () => api.get<any>('/whatsapp/status'), retry: false });
 
   const invalidate = () => {
     queryClient.invalidateQueries({ queryKey: ['contact', id] });
@@ -60,6 +62,22 @@ export function ContactDrawer({ id, onClose }: { id: string; onClose: () => void
     onSuccess: () => {
       setNote('');
       notify('Nota guardada', 'success');
+      invalidate();
+    },
+    onError: (error: Error) => notify(error.message, 'error'),
+  });
+
+  const sendReply = useMutation({
+    mutationFn: () => {
+      const phoneId = waStatus.data?.phones?.[0]?.phoneNumberId;
+      const to = contact.data?.phoneE164;
+      if (!phoneId) throw new Error('No hay número de WhatsApp conectado');
+      if (!to) throw new Error('Contacto no disponible');
+      return api.post('/whatsapp/test-send', { phoneNumberId: phoneId, to, message: reply });
+    },
+    onSuccess: () => {
+      setReply('');
+      notify('Mensaje enviado', 'success');
       invalidate();
     },
     onError: (error: Error) => notify(error.message, 'error'),
@@ -223,47 +241,71 @@ export function ContactDrawer({ id, onClose }: { id: string; onClose: () => void
         ) : null}
 
         {tab === 'mensajes' ? (
-          (item.messages ?? []).length ? (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 6, padding: '4px 0' }}>
-              {item.messages.map((message: any) => {
-                const outbound = message.direction === 'outbound';
-                return (
-                  <div
-                    key={message.id}
-                    style={{
-                      display: 'flex',
-                      justifyContent: outbound ? 'flex-end' : 'flex-start',
-                    }}
-                  >
+          <>
+            {(item.messages ?? []).length ? (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 6, padding: '4px 0', maxHeight: 400, overflowY: 'auto' }}>
+                {item.messages.map((message: any) => {
+                  const outbound = message.direction === 'outbound';
+                  return (
                     <div
+                      key={message.id}
                       style={{
-                        maxWidth: '82%',
-                        padding: '8px 11px',
-                        borderRadius: outbound ? '14px 14px 4px 14px' : '14px 14px 14px 4px',
-                        background: outbound
-                          ? 'linear-gradient(135deg, rgba(59,130,246,0.35), rgba(139,92,246,0.25))'
-                          : 'var(--glass-strong)',
-                        border: '1px solid var(--border-soft)',
-                        fontSize: 12,
-                        lineHeight: 1.55,
-                        whiteSpace: 'pre-wrap',
-                        boxShadow: '0 4px 12px rgba(2,6,23,0.18)',
+                        display: 'flex',
+                        justifyContent: outbound ? 'flex-end' : 'flex-start',
                       }}
                     >
-                      <div style={{ marginBottom: 4 }}>{message.body ?? message.type ?? 'Multimedia'}</div>
-                      <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 6, fontSize: 9, color: 'var(--muted)' }}>
-                        <span>{outbound ? 'Enviado' : 'Recibido'}</span>
-                        <span>{formatDate(message.createdAt, true)}</span>
-                        {outbound ? <span style={{ color: message.status === 'read' ? '#22c55e' : 'var(--muted)' }}>✓{message.status === 'read' ? '✓' : ''}</span> : null}
+                      <div
+                        style={{
+                          maxWidth: '82%',
+                          padding: '8px 11px',
+                          borderRadius: outbound ? '14px 14px 4px 14px' : '14px 14px 14px 4px',
+                          background: outbound
+                            ? 'linear-gradient(135deg, rgba(59,130,246,0.35), rgba(139,92,246,0.25))'
+                            : 'var(--glass-strong)',
+                          border: '1px solid var(--border-soft)',
+                          fontSize: 12,
+                          lineHeight: 1.55,
+                          whiteSpace: 'pre-wrap',
+                          boxShadow: '0 4px 12px rgba(2,6,23,0.18)',
+                        }}
+                      >
+                        <div style={{ marginBottom: 4 }}>{message.body ?? message.type ?? 'Multimedia'}</div>
+                        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 6, fontSize: 9, color: 'var(--muted)' }}>
+                          <span>{outbound ? 'Enviado' : 'Recibido'}</span>
+                          <span>{formatDate(message.createdAt, true)}</span>
+                          {outbound ? <span style={{ color: message.status === 'read' ? '#22c55e' : 'var(--muted)' }}>✓{message.status === 'read' ? '✓' : ''}</span> : null}
+                        </div>
                       </div>
                     </div>
-                  </div>
-                );
-              })}
+                  );
+                })}
+              </div>
+            ) : (
+              <EmptyState title="Sin conversación registrada" description="Los mensajes aparecen aquí cuando el webhook de WhatsApp captura la actividad real de este contacto." />
+            )}
+
+            {/* Responder */}
+            <div className="glass-subtle" style={{ padding: 10, marginTop: 10 }}>
+              <div style={{ display: 'flex', gap: 8 }}>
+                <input
+                  className="input"
+                  value={reply}
+                  onChange={(e) => setReply(e.target.value)}
+                  placeholder="Escribe un mensaje… (requiere WhatsApp conectado)"
+                  style={{ flex: 1 }}
+                  onKeyDown={(e) => { if (e.key === 'Enter' && reply.trim()) sendReply.mutate(); }}
+                />
+                <button className="btn btn-primary btn-sm" type="button" disabled={!reply.trim() || sendReply.isPending} onClick={() => sendReply.mutate()}>
+                  {sendReply.isPending ? '…' : 'Enviar'}
+                </button>
+              </div>
+              {waStatus.data?.connected ? (
+                <div style={{ fontSize: 9, color: 'var(--muted)', marginTop: 6 }}>Conectado a WhatsApp · los mensajes se envían en tiempo real.</div>
+              ) : (
+                <div style={{ fontSize: 9, color: '#f59e0b', marginTop: 6 }}>WhatsApp no conectado. El mensaje no se podrá enviar.</div>
+              )}
             </div>
-          ) : (
-            <EmptyState title="Sin conversación registrada" description="Los mensajes aparecen aquí cuando el webhook de WhatsApp captura la actividad real de este contacto." />
-          )
+          </>
         ) : null}
 
         {tab === 'notas' ? (

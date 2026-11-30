@@ -65,8 +65,10 @@ export const api = {
 
 export interface AuthUser {
   id: string;
+  publicId: number | null;
   tenantId: string | null;
   email: string;
+  username: string | null;
   role: 'superadmin' | 'admin' | 'supervisor' | 'agent';
   isSuperAdmin: boolean;
   fullName: string;

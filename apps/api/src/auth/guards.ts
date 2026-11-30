@@ -14,8 +14,10 @@ import type { Role } from '@sr/shared';
 
 export interface AuthUser {
   id: string;
+  publicId: number | null;
   tenantId: string | null;
   email: string;
+  username: string | null;
   role: Role;
   isSuperAdmin: boolean;
 }
@@ -36,7 +38,7 @@ const secret = () => process.env.JWT_SECRET ?? '';
 
 export function signToken(user: AuthUser): string {
   return jwt.sign(
-    { sub: user.id, tenantId: user.tenantId, email: user.email, role: user.role, isSuperAdmin: user.isSuperAdmin },
+    { sub: user.id, publicId: user.publicId, tenantId: user.tenantId, email: user.email, username: user.username, role: user.role, isSuperAdmin: user.isSuperAdmin },
     secret(),
     { expiresIn: Number(process.env.SESSION_TTL_HOURS ?? 12) * 3600 },
   );
@@ -57,8 +59,10 @@ export function toAuthUser(payload: jwt.JwtPayload | string): AuthUser {
   if (!id) throw new UnauthorizedException('La sesión no contiene usuario');
   return {
     id,
+    publicId: data.publicId != null ? Number(data.publicId) : null,
     tenantId: (data.tenantId as string | null) ?? null,
     email: String(data.email ?? ''),
+    username: data.username ? String(data.username) : null,
     role: (data.role ?? 'agent') as Role,
     isSuperAdmin: Boolean(data.isSuperAdmin),
   };

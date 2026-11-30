@@ -18,14 +18,18 @@ let database: any;
 let rawClient: any;
 
 if (isDev) {
-  const dataDir = process.env.PGLITE_DATA_DIR ?? './.data/postgres';
-  // npm workspace ejecuta la API desde apps/api; la ruta se resuelve desde la
-  // raíz del monorepo para que los datos nunca queden dentro de una app.
-  const resolvedDataDir = path.isAbsolute(dataDir)
-    ? dataDir
-    : path.resolve(__dirname, '../../../', dataDir);
-  mkdirSync(resolvedDataDir, { recursive: true });
-  rawClient = new PGlite(resolvedDataDir);
+  if (process.env.PGLITE_IN_MEMORY === 'true') {
+    rawClient = new PGlite();
+  } else {
+    const dataDir = process.env.PGLITE_DATA_DIR ?? './.data/postgres';
+    // npm workspace ejecuta la API desde apps/api; la ruta se resuelve desde la
+    // raíz del monorepo para que los datos nunca queden dentro de una app.
+    const resolvedDataDir = path.isAbsolute(dataDir)
+      ? dataDir
+      : path.resolve(__dirname, '../../../', dataDir);
+    mkdirSync(resolvedDataDir, { recursive: true });
+    rawClient = new PGlite(resolvedDataDir);
+  }
   database = drizzlePglite(rawClient, { schema });
 } else {
   const url = process.env.DATABASE_URL;

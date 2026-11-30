@@ -233,69 +233,30 @@ export function WhatsappModule() {
     onError: (error: Error) => notify(error.message, 'error'),
   });
 
-  async function launchEmbeddedSignup() {
+  function launchEmbeddedSignup() {
     const appId = data?.config.appId;
     if (!appId) {
       notify('META_APP_ID no está configurado en el servidor', 'error');
       return;
     }
-    setSignupLoading(true);
-    // El popup y el exchange deben usar exactamente el mismo redirect_uri;
-    // si no, Meta responde subcode 36008 al cambiar el código por token.
-    const redirectUri = `${window.location.origin}/`;
-    setForm((current) => ({ ...current, redirectUri, wabaId: '', phoneNumberId: '' }));
-    try {
-      if (!window.FB) {
-        await new Promise<void>((resolve, reject) => {
-          const existing = document.getElementById('facebook-jssdk');
-          if (existing) { resolve(); return; }
-          const script = document.createElement('script');
-          script.id = 'facebook-jssdk';
-          script.src = 'https://connect.facebook.net/en_US/sdk.js';
-          script.async = true;
-          script.defer = true;
-          script.onload = () => resolve();
-          script.onerror = () => reject(new Error('No se pudo cargar el SDK de Meta'));
-          document.body.appendChild(script);
-          window.fbAsyncInit = () => {
-            window.FB?.init({ appId, cookie: true, xfbml: false, version: 'v21.0' });
-            resolve();
-          };
-        });
-      }
-      window.FB?.init({ appId, cookie: true, xfbml: false, version: 'v21.0' });
-      window.FB?.login(
-        (response: any) => {
-          setSignupLoading(false);
-          const code = response?.authResponse?.code;
-          if (code) {
-            setForm((current) => ({ ...current, code, redirectUri }));
-            setConnectOpen(true);
-            notify('Datos de Meta recibidos. Revisa los IDs y confirma la conexión.', 'success');
-          } else {
-            notify('El registro fue cancelado o no devolvió código.', 'error');
-          }
-        },
-        {
-          config_id: data?.config.configId ?? undefined,
-          response_type: 'code',
-          override_default_response_type: true,
-          redirect_uri: redirectUri,
-          scope: 'whatsapp_business_management,whatsapp_business_messaging',
-          extras: {
-            setup: {},
-            // Coexistence: el número sigue atendiendo en WhatsApp Business en el
-            // celular y además llega a ReenWhats por WhatsApp Cloud API.
-            featureType: 'whatsapp_business_app_onboarding',
-            sessionInfoVersion: '3',
-          },
-        },
-      );
-    } catch (error) {
-      setSignupLoading(false);
-      notify((error as Error).message, 'error');
-    }
+    // Facebook Login requiere HTTPS; en HTTP usamos redirect OAuth manual.
+    const redirectUri = `${window.location.origin}/whatsapp`;
+    const scope = 'whatsapp_business_management,whatsapp_business_messaging';
+    const url = `https://www.facebook.com/v27.0/dialog/oauth?client_id=${appId}&redirect_uri=${encodeURIComponent(redirectUri)}&scope=${encodeURIComponent(scope)}&response_type=code`;
+    window.location.href = url;
   }
+
+  // Capturar código de OAuth al regresar de Facebook
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const code = params.get('code');
+    if (code) {
+      setForm((current) => ({ ...current, code }));
+      setConnectOpen(true);
+      notify('Código de autorización recibido. Completa WABA y número para finalizar.', 'success');
+      window.history.replaceState({}, '', '/whatsapp');
+    }
+  }, [notify]);
 
   const refresh = useMutation({
     mutationFn: (phoneNumberId: string) => api.post(`/whatsapp/phones/${phoneNumberId}/refresh`),

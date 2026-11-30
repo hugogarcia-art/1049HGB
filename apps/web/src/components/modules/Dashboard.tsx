@@ -19,7 +19,7 @@ import { api } from '@/lib/api';
 import { DEMO_MODE, demoActivity, demoSeries, demoSummary } from '@/lib/demo';
 import { classificationMeta, formatDate, formatMoney, formatNumber, relativeTime, statusColor } from '@/lib/format';
 import { LineChart } from '../charts';
-import { Card, DemoBadge, EmptyState, LoadingState, Notice, PageHeading, Pill, StatCard } from '../ui';
+import { Card, DemoBadge, EmptyState, LoadingState, Notice, PageHeading, Pill, SkeletonCard, StatCard } from '../ui';
 
 type Summary = {
   contacts: { total: number; new: number; hot: number; cold: number; buyers: number; vip: number; recovered: number };
@@ -59,7 +59,13 @@ export function DashboardModule() {
   const salePoints = (seriesData?.sales ?? []).map((row: any) => Number(row.value));
   const hasChart = chartLabels.length > 0 || messagePoints.length > 0 || salePoints.length > 0;
 
-  if (summary.isLoading && !useDemo) return <LoadingState />;
+  if (summary.isLoading && !useDemo) {
+    return (
+      <div className="grid-stats">
+        {Array.from({ length: 6 }).map((_, i) => <SkeletonCard key={i} />)}
+      </div>
+    );
+  }
 
   return (
     <>

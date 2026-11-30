@@ -3,7 +3,6 @@ import { sql } from 'drizzle-orm';
 import { withPlatform, withTenant } from '@sr/database';
 import { CrmService } from '../core/crm.service';
 import { WorkspaceService } from '../core/workspace.service';
-import { WhatsappBulkService } from '../whatsapp/whatsapp-bulk.service';
 import { computeBackoffMs, isRetryableProviderError, retryMarker } from './job-utils';
 
 type ClaimedJob = {
@@ -33,7 +32,6 @@ export class JobRunnerService implements OnModuleInit, OnModuleDestroy {
   constructor(
     private readonly crm: CrmService,
     private readonly workspace: WorkspaceService,
-    private readonly whatsappBulk: WhatsappBulkService,
   ) {}
 
   onModuleInit() {
@@ -109,11 +107,9 @@ export class JobRunnerService implements OnModuleInit, OnModuleDestroy {
       }
 
       if (job.type === 'whatsapp.bulk.dispatch') {
-        const bulkSendId = String(job.payload.bulkSendId ?? '');
-        if (!bulkSendId) return void (await this.failTerminal(job, 'El trabajo no indica bulkSendId'));
-        const result = await this.whatsappBulk.dispatch(job.tenantId, bulkSendId, Number(job.payload.maxRecipients ?? 100));
-        if (Number(result.remaining ?? 0) > 0) await this.reschedule(job, `Quedan ${result.remaining} destinatarios pendientes`);
-        else await this.finish(job.id);
+        // Modo local: despacho de WhatsApp desactivado hasta tener internet/credenciales de Meta
+        this.logger.log(`Trabajo whatsapp.bulk.dispatch omitido en modo local (job ${job.id})`);
+        await this.finish(job.id);
         return;
       }
 
