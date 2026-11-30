@@ -81,7 +81,7 @@ export default function LoginPage() {
                 <input
                   className="input"
                   style={{ paddingLeft: 36 }}
-                  type="email"
+                  type="text"
                   required
                   value={identifier}
                   onChange={(event) => setIdentifier(event.target.value)}
@@ -122,8 +122,7 @@ export default function LoginPage() {
 
           {isLocal ? (
             <div className="glass-subtle" style={{ marginTop: 16, padding: 12, fontSize: 10, lineHeight: 1.7 }}>
-              <strong>Entorno local:</strong> espacio de demostración<br />
-              <span style={{ color: 'var(--muted)' }}>demo@reenwhats.local · Demo12345!</span>
+              <strong>Entorno local:</strong> usa una cuenta registrada o el superadministrador configurado en .env.
             </div>
           ) : null}
 

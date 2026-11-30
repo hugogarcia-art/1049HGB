@@ -45,20 +45,24 @@ export class MetaSocialService {
       appId: (process.env.META_APP_ID ?? '').trim(),
       appSecret: (process.env.META_APP_SECRET ?? '').trim(),
       graphVersion: (process.env.META_GRAPH_VERSION ?? 'v21.0').trim(),
-      redirectUri: (process.env.META_OAUTH_REDIRECT_URI ?? `${process.env.APP_PUBLIC_URL ?? 'http://localhost:3000'}/api/auth/meta/callback`).trim(),
-      token: (process.env.META_ADS_ACCESS_TOKEN ?? process.env.META_SYSTEM_USER_TOKEN ?? '').trim(),
+      redirectUri: (process.env.META_OAUTH_REDIRECT_URI ?? `${process.env.APP_PUBLIC_URL ?? 'http://localhost:3000'}/meta/callback`).trim(),
+      token: (process.env.META_ADS_ACCESS_TOKEN || process.env.META_SYSTEM_USER_TOKEN || '').trim(),
       adAccountId: (process.env.META_AD_ACCOUNT_ID ?? '').replace(/^act_/, '').trim(),
       pageId: (process.env.META_PAGE_ID ?? '').trim(),
       instagramAccountId: (process.env.META_INSTAGRAM_ACCOUNT_ID ?? '').trim(),
     };
   }
 
-  missingPublishConfig() {
+  missingPublishConfig(connection?: {
+    accessTokenEncrypted?: string | null;
+    selectedPageId?: string | null;
+    selectedAdAccountId?: string | null;
+  }) {
     const cfg = this.config();
     const missing: string[] = [];
-    if (!cfg.token) missing.push('META_ADS_ACCESS_TOKEN o META_SYSTEM_USER_TOKEN');
-    if (!cfg.adAccountId) missing.push('META_AD_ACCOUNT_ID');
-    if (!cfg.pageId) missing.push('META_PAGE_ID');
+    if (!cfg.token && !connection?.accessTokenEncrypted) missing.push('META_ADS_ACCESS_TOKEN o META_SYSTEM_USER_TOKEN');
+    if (!cfg.adAccountId && !connection?.selectedAdAccountId) missing.push('META_AD_ACCOUNT_ID');
+    if (!cfg.pageId && !connection?.selectedPageId) missing.push('META_PAGE_ID');
     return missing;
   }
 
@@ -70,7 +74,7 @@ export class MetaSocialService {
         ...row,
         accessTokenEncrypted: undefined,
         hasToken: Boolean(row.accessTokenEncrypted),
-        missing: this.missingPublishConfig(),
+        missing: this.missingPublishConfig(row),
       };
     });
   }

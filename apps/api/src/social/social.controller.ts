@@ -22,7 +22,7 @@ export class SocialController {
     url.searchParams.set('client_id', cfg.appId);
     url.searchParams.set('redirect_uri', redirectUri || cfg.redirectUri);
     url.searchParams.set('state', state);
-    url.searchParams.set('scope', 'pages_show_list,pages_read_engagement,pages_manage_posts,ads_management,ads_read,business_management,instagram_basic');
+    url.searchParams.set('scope', 'pages_show_list,pages_read_engagement,pages_manage_posts,ads_management,ads_read,business_management,instagram_basic,instagram_content_publish');
     url.searchParams.set('response_type', 'code');
     return { configured: true, url: url.toString(), redirectUri: redirectUri || cfg.redirectUri };
   }

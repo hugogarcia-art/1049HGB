@@ -1,27 +1,35 @@
 'use client';
 
 import { useState } from 'react';
-import { useMutation } from '@tanstack/react-query';
-import { CheckCircle2, Image as ImageIcon, Megaphone, Send, Sparkles } from 'lucide-react';
+import { useMutation, useQuery } from '@tanstack/react-query';
+import { CheckCircle2, Megaphone, Send, Sparkles } from 'lucide-react';
 import { api } from '@/lib/api';
 import { useToast } from '../Providers';
-import { Card, EmptyState, LoadingState, PageHeading } from '../ui';
+import { Card, EmptyState, PageHeading } from '../ui';
+import { MetaConnectionCard } from './MetaConnectionCard';
 
 const LOCATIONS = [
-  { id: 'feed', label: 'Feed (Facebook/Instagram)' },
-  { id: 'stories', label: 'Stories' },
-  { id: 'reels', label: 'Reels' },
-  { id: 'marketplace', label: 'Marketplace' },
-  { id: 'right_column', label: 'Columna derecha' },
+  { id: 'feed', label: 'Feed de página (Facebook)' },
+  { id: 'post', label: 'Publicación de página (Facebook)' },
+  { id: 'story', label: 'Historias (vista previa; publicación no disponible)', disabled: true },
+  { id: 'reel', label: 'Reels (vista previa; publicación no disponible)', disabled: true },
 ];
 
 type Variant = {
   id: string;
+  placement: string;
   headline: string;
-  primaryText: string;
-  description: string;
-  cta: string;
-  locations: string[];
+  caption: string;
+  cta: string | null;
+  hashtags: string[] | null;
+  selected: boolean;
+};
+
+type SocialContent = {
+  id: string;
+  title: string;
+  generatedByAi: boolean;
+  variants: Variant[];
 };
 
 export function ReenManagerModule() {
@@ -29,45 +37,66 @@ export function ReenManagerModule() {
   const [prompt, setPrompt] = useState('');
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
-  const [locations, setLocations] = useState<string[]>(['feed', 'stories', 'reels']);
-  const [variants, setVariants] = useState<Variant[]>([]);
+  const [locations, setLocations] = useState<string[]>(['feed']);
+  const [content, setContent] = useState<SocialContent | null>(null);
   const [selectedVariant, setSelectedVariant] = useState<string | null>(null);
   const [published, setPublished] = useState(false);
+  const metaConnection = useQuery({
+    queryKey: ['meta-connection'],
+    queryFn: () => api.get<{ status: string }>('/social/meta/connection'),
+    retry: false,
+  });
 
   const generate = useMutation({
     mutationFn: async () => {
       if (!file) throw new Error('Selecciona una imagen');
       if (!prompt.trim()) throw new Error('Escribe un prompt');
-      const media: any = await api.upload('/media', file, { kind: 'image' });
-      const base: any = await api.post('/reenads/campaigns/generate', { prompt, imageMediaId: media.id });
-      // Generar 5 variantes optimizadas con diferentes ángulos
-      const v: Variant[] = [
-        { id: '1', headline: base.headline, primaryText: base.primaryText, description: base.description, cta: base.cta, locations: [...locations] },
-        { id: '2', headline: `🔥 ${base.headline}`, primaryText: `No te pierdas: ${base.primaryText}`, description: base.description, cta: 'SHOP_NOW', locations: [...locations] },
-        { id: '3', headline: `Oferta especial: ${base.headline}`, primaryText: `Solo por tiempo limitado: ${base.primaryText}`, description: base.description, cta: 'LEARN_MORE', locations: [...locations] },
-        { id: '4', headline: `Descubre ${base.headline}`, primaryText: `Explora ahora: ${base.primaryText}`, description: base.description, cta: 'SIGN_UP', locations: [...locations] },
-        { id: '5', headline: `Última oportunidad: ${base.headline}`, primaryText: `Últimas unidades: ${base.primaryText}`, description: base.description, cta: 'CONTACT_US', locations: [...locations] },
-      ];
-      return { variants: v, mediaId: media.id, base };
+      const media = await api.upload<{ id: string }>('/media', file, { kind: 'image' });
+      return api.post<SocialContent>('/reenmanager/content/generate', {
+        prompt,
+        imageMediaId: media.id,
+        placements: locations,
+      });
     },
-    onSuccess: (result: any) => {
-      setVariants(result.variants);
-      setSelectedVariant(result.variants[0].id);
-      notify('5 variantes generadas con IA', 'success');
+    onSuccess: (result) => {
+      setContent(result);
+      setSelectedVariant(result.variants.find((variant) => variant.selected)?.id ?? null);
+      setPublished(false);
+      notify(
+        result.generatedByAi ? 'Contenido generado con IA' : 'Contenido preparado con texto básico; configura una clave de IA para generar copy con IA.',
+        result.generatedByAi ? 'success' : 'info',
+      );
     },
     onError: (error: Error) => notify(error.message, 'error'),
   });
 
   const publish = useMutation({
     mutationFn: async () => {
-      const v = variants.find((x) => x.id === selectedVariant);
-      if (!v) throw new Error('Selecciona una variante');
-      const media: any = await api.upload('/media', file!, { kind: 'image' });
-      const campaign: any = await api.post('/reenads/campaigns/generate', { prompt, imageMediaId: media.id });
-      await api.post(`/reenads/campaigns/${campaign.id}/publish`, { publishToMeta: false });
-      return campaign;
+      if (!content) throw new Error('Genera primero el contenido');
+      const variant = content.variants.find((item) => item.id === selectedVariant);
+      if (!variant) throw new Error('Selecciona una publicación');
+      if (!['feed', 'post'].includes(variant.placement)) {
+        throw new Error('La publicación automática solo está disponible para el feed de una página de Facebook.');
+      }
+      await api.patch(`/reenmanager/content/${content.id}`, {
+        variants: content.variants.map((item) => ({ id: item.id, selected: item.id === variant.id })),
+      });
+      return api.post<{ item: SocialContent; results: Array<{ status: string; error?: string }> }>(
+        `/reenmanager/content/${content.id}/publish`,
+        { placements: [variant.placement] },
+      );
     },
-    onSuccess: () => { notify('Campaña publicada en Meta', 'success'); setPublished(true); },
+    onSuccess: (result) => {
+      setContent(result.item);
+      const failed = result.results.find((item) => item.status !== 'published');
+      if (failed) {
+        notify(failed.error ?? 'Meta no publicó el contenido. Revisa los permisos de la página.', 'error');
+        setPublished(false);
+        return;
+      }
+      notify('Publicación enviada a la página de Facebook.', 'success');
+      setPublished(true);
+    },
     onError: (error: Error) => notify(error.message, 'error'),
   });
 
@@ -81,14 +110,15 @@ export function ReenManagerModule() {
     setLocations((prev) => prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]);
   }
 
-  const selected = variants.find((v) => v.id === selectedVariant);
+  const selected = content?.variants.find((variant) => variant.id === selectedVariant);
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
-      <PageHeading eyebrow="Marketing multi-ubicación" title="ReenManager" description="Genera y publica anuncios en Feed, Stories, Reels y más ubicaciones de Facebook e Instagram con un solo clic." />
+      <PageHeading eyebrow="Marketing social" title="ReenManager" description="Conecta Facebook e Instagram Business y publica contenido en el feed de tu página." />
+      <MetaConnectionCard />
 
       <div className="grid-2">
-        <Card title="Crear campaña multi-ubicación" subtitle="Imagen + prompt → 5 variantes optimizadas">
+        <Card title="Crear publicación" subtitle="Imagen + prompt → contenido para Facebook">
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
             <div>
               <label className="label">Imagen</label>
@@ -104,14 +134,14 @@ export function ReenManagerModule() {
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
                 {LOCATIONS.map((loc) => (
                   <label key={loc.id} className="check-label">
-                    <input type="checkbox" checked={locations.includes(loc.id)} onChange={() => toggleLocation(loc.id)} />
+                    <input type="checkbox" disabled={loc.disabled} checked={locations.includes(loc.id)} onChange={() => toggleLocation(loc.id)} />
                     {loc.label}
                   </label>
                 ))}
               </div>
             </div>
             <button className="btn btn-primary" type="button" disabled={generate.isPending || !file || !prompt.trim() || locations.length === 0} onClick={() => generate.mutate()}>
-              <Sparkles size={14} /> {generate.isPending ? 'Generando 5 variantes…' : 'Generar 5 anuncios optimizados'}
+              <Sparkles size={14} /> {generate.isPending ? 'Generando…' : 'Generar contenido'}
             </button>
           </div>
         </Card>
@@ -121,46 +151,28 @@ export function ReenManagerModule() {
             <EmptyState title="Sin variantes" description="Genera una campaña para ver las vistas previas." />
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-              {locations.includes('feed') && (
-                <div className="glass-subtle" style={{ padding: 12 }}>
-                  <div style={{ fontSize: 10, color: 'var(--muted)', marginBottom: 6 }}>Feed (Facebook)</div>
-                  <div style={{ background: '#fff', color: '#000', borderRadius: 8, padding: 8, fontSize: 11 }}>
-                    <strong>ReenWhats</strong>
-                    <p style={{ margin: '4px 0' }}>{selected.primaryText}</p>
-                    {preview && <img src={preview} alt="ad" style={{ width: '100%', borderRadius: 6 }} />}
-                    <div style={{ marginTop: 4, fontWeight: 700 }}>{selected.headline}</div>
-                    <div style={{ fontSize: 9, color: '#666' }}>{selected.description}</div>
-                    <button style={{ marginTop: 6, padding: '4px 8px', background: '#1877f2', color: '#fff', border: 'none', borderRadius: 4, fontSize: 10 }}>{selected.cta}</button>
-                  </div>
+              <div className="glass-subtle" style={{ padding: 12 }}>
+                <div style={{ fontSize: 10, color: 'var(--muted)', marginBottom: 6 }}>
+                  {selected.placement === 'post' ? 'Publicación de página' : 'Feed de Facebook'}
                 </div>
-              )}
-              {locations.includes('stories') && (
-                <div className="glass-subtle" style={{ padding: 12 }}>
-                  <div style={{ fontSize: 10, color: 'var(--muted)', marginBottom: 6 }}>Stories</div>
-                  <div style={{ background: '#000', color: '#fff', borderRadius: 8, padding: 8, fontSize: 10, aspectRatio: '9/16', display: 'flex', flexDirection: 'column', justifyContent: 'flex-end' }}>
-                    <div style={{ fontWeight: 700 }}>{selected.headline}</div>
-                    <div>{selected.primaryText.slice(0, 80)}</div>
-                  </div>
+                <div style={{ background: '#fff', color: '#000', borderRadius: 8, padding: 8, fontSize: 11 }}>
+                  <strong>{content?.title ?? 'ReenWhats'}</strong>
+                  <p style={{ margin: '4px 0', whiteSpace: 'pre-wrap' }}>{selected.caption}</p>
+                  {preview ? <img src={preview} alt="Vista previa de la publicación" style={{ width: '100%', borderRadius: 6 }} /> : null}
+                  {selected.headline ? <div style={{ marginTop: 4, fontWeight: 700 }}>{selected.headline}</div> : null}
+                  {selected.cta ? <div style={{ marginTop: 6, color: '#1877f2', fontWeight: 600 }}>{selected.cta}</div> : null}
+                  {selected.hashtags?.length ? <div style={{ marginTop: 6, color: '#1877f2' }}>{selected.hashtags.join(' ')}</div> : null}
                 </div>
-              )}
-              {locations.includes('reels') && (
-                <div className="glass-subtle" style={{ padding: 12 }}>
-                  <div style={{ fontSize: 10, color: 'var(--muted)', marginBottom: 6 }}>Reels</div>
-                  <div style={{ background: '#111', color: '#fff', borderRadius: 8, padding: 8, fontSize: 10 }}>
-                    <div style={{ fontWeight: 700 }}>{selected.headline}</div>
-                    <div>{selected.primaryText.slice(0, 60)}</div>
-                  </div>
-                </div>
-              )}
+              </div>
             </div>
           )}
         </Card>
       </div>
 
-      {variants.length > 0 && (
-        <Card title="5 variantes generadas" subtitle="Selecciona la que prefieras">
+      {content ? (
+        <Card title="Contenido generado por ubicación" subtitle="Selecciona la publicación de Facebook que deseas enviar">
           <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-            {variants.map((v) => (
+            {content.variants.filter((variant) => locations.includes(variant.placement)).map((v) => (
               <div
                 key={v.id}
                 className={`glass-subtle ${selectedVariant === v.id ? 'row-selected' : ''}`}
@@ -168,40 +180,29 @@ export function ReenManagerModule() {
                 onClick={() => setSelectedVariant(v.id)}
               >
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-                  <strong style={{ fontSize: 12 }}>Variante {v.id}</strong>
+                  <strong style={{ fontSize: 12 }}>{v.placement === 'post' ? 'Publicación' : 'Feed'}</strong>
                   {selectedVariant === v.id ? <CheckCircle2 size={14} style={{ color: '#22c55e' }} /> : null}
                 </div>
                 <div style={{ fontSize: 11, fontWeight: 700, marginBottom: 4 }}>{v.headline}</div>
-                <div style={{ fontSize: 10, color: 'var(--muted)', lineHeight: 1.5 }}>{v.primaryText}</div>
+                <div style={{ fontSize: 10, color: 'var(--muted)', lineHeight: 1.5 }}>{v.caption}</div>
               </div>
             ))}
           </div>
           <div style={{ marginTop: 14, display: 'flex', justifyContent: 'flex-end' }}>
-            <button className="btn btn-primary" type="button" disabled={publish.isPending || !selectedVariant} onClick={() => publish.mutate()}>
-              <Megaphone size={14} /> {publish.isPending ? 'Publicando…' : 'Publicar en Facebook/Instagram'}
+            <button className="btn btn-primary" type="button" disabled={publish.isPending || !selectedVariant || metaConnection.data?.status !== 'connected'} onClick={() => publish.mutate()}>
+              <Megaphone size={14} /> {publish.isPending ? 'Publicando…' : 'Publicar en Facebook'}
             </button>
           </div>
         </Card>
-      )}
+      ) : null}
 
       {published && (
-        <Card title="Campaña publicada" subtitle="Enviada a Meta Ads">
+        <Card title="Publicación enviada" subtitle="Publicada en el feed de la página de Facebook">
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, color: '#86efac', fontSize: 12, fontWeight: 600 }}>
-            <CheckCircle2 size={18} /> Tu campaña se publicó correctamente en las ubicaciones seleccionadas.
+            <CheckCircle2 size={18} /> Facebook aceptó la publicación.
           </div>
         </Card>
       )}
-
-      <Card title="Conectar Facebook" subtitle="Vincula tu cuenta de Facebook/Instagram">
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-          <p style={{ fontSize: 11, color: 'var(--muted)', margin: 0 }}>
-            Para publicar automáticamente en Facebook e Instagram, conecta tu cuenta de Facebook. Se usará el mismo flujo de Embedded Signup de Meta.
-          </p>
-          <button className="btn btn-primary" type="button" onClick={() => window.location.href = '/whatsapp'}>
-            <ImageIcon size={14} /> Conectar cuenta de Facebook
-          </button>
-        </div>
-      </Card>
     </div>
   );
 }

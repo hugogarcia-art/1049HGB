@@ -8,7 +8,9 @@ ya existente (glassmorphism, Montserrat, tema claro/oscuro, responsive).
 ## URL local
 - **Web:** http://localhost:3000
 - **API:** http://localhost:4000/api
-- **Acceso de demostración (solo entorno local):** `demo@reenwhats.local` / `Demo12345!`
+- **Acceso local:** registra un espacio en `/registro` o configura
+  `SEED_SUPERADMIN_EMAIL` y `SEED_SUPERADMIN_PASSWORD` en `.env` para crear el
+  superadministrador. No hay credenciales de demostración predeterminadas.
 
 Los datos del espacio de demostración se crearon en la base local de desarrollo a
 través de los endpoints reales (18 contactos, 5 ventas verificadas, 3 segmentos y

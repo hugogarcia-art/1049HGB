@@ -326,7 +326,8 @@ export class ReenAdsService {
       });
     }
 
-    const missing = this.meta.missingPublishConfig();
+    const connection = await this.meta.getConnection(tenantId);
+    const missing = this.meta.missingPublishConfig(connection);
     if (missing.length) {
       await withTenant(tenantId, (tx) => tx.update(adCampaigns).set({ status: 'ready', publishError: `Faltan credenciales Meta: ${missing.join(', ')}`, updatedAt: new Date() }).where(eq(adCampaigns.id, id)));
       throw new ServiceUnavailableException(`Campaña preparada, pero faltan credenciales Meta: ${missing.join(', ')}`);

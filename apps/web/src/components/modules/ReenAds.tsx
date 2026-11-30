@@ -6,6 +6,7 @@ import { Image as ImageIcon, Megaphone, RefreshCw, Send, Sparkles } from 'lucide
 import { api } from '@/lib/api';
 import { useToast } from '../Providers';
 import { Card, EmptyState, LoadingState, PageHeading, Pill } from '../ui';
+import { MetaConnectionCard } from './MetaConnectionCard';
 
 type AdCampaign = {
   id: string;
@@ -25,6 +26,11 @@ export function ReenAdsModule() {
   const [generated, setGenerated] = useState<{ id: string; copy: string; imageUrl?: string } | null>(null);
 
   const campaigns = useQuery({ queryKey: ['reenads'], queryFn: () => api.get<AdCampaign[]>('/reenads/campaigns').catch(() => []) });
+  const metaConnection = useQuery({
+    queryKey: ['meta-connection'],
+    queryFn: () => api.get<{ status: string }>('/social/meta/connection'),
+    retry: false,
+  });
 
   const generate = useMutation({
     mutationFn: async () => {
@@ -35,7 +41,7 @@ export function ReenAdsModule() {
     },
     onSuccess: (result: any) => {
       setGenerated({ id: result.id, copy: result.primaryText ?? result.copy ?? '', imageUrl: result.imageUrl });
-      notify('Campaña generada con IA', 'success');
+      notify(result.generatedByAi ? 'Campaña generada con IA' : 'Campaña preparada; configura una clave de IA para generar copy con IA.', result.generatedByAi ? 'success' : 'info');
       queryClient.invalidateQueries({ queryKey: ['reenads'] });
     },
     onError: (error: Error) => notify(error.message, 'error'),
@@ -43,7 +49,14 @@ export function ReenAdsModule() {
 
   const publish = useMutation({
     mutationFn: (id: string) => api.post(`/reenads/campaigns/${id}/publish`, {}),
-    onSuccess: () => { notify('Campaña publicada', 'success'); setGenerated(null); setPrompt(''); setFile(null); setPreview(null); queryClient.invalidateQueries({ queryKey: ['reenads'] }); },
+    onSuccess: (result: any) => {
+      notify(result?.note ?? 'Anuncios creados en Meta y dejados pausados para revisión.', 'success');
+      setGenerated(null);
+      setPrompt('');
+      setFile(null);
+      setPreview(null);
+      queryClient.invalidateQueries({ queryKey: ['reenads'] });
+    },
     onError: (error: Error) => notify(error.message, 'error'),
   });
 
@@ -62,8 +75,10 @@ export function ReenAdsModule() {
       <PageHeading
         eyebrow="Marketing con IA"
         title="ReenAds"
-        description="Genera campañas de anuncios automáticamente con una imagen y un prompt. Lista para publicar."
+        description="Genera campañas con IA y envíalas a Meta Ads para revisión antes de activarlas."
       />
+
+      <MetaConnectionCard />
 
       <div className="grid-2">
         <Card title="Crear campaña con IA" subtitle="Sube una imagen y describe tu objetivo">
@@ -117,10 +132,10 @@ export function ReenAdsModule() {
               <button
                 className="btn btn-primary"
                 type="button"
-                disabled={publish.isPending}
+                disabled={publish.isPending || metaConnection.data?.status !== 'connected'}
                 onClick={() => publish.mutate(generated.id)}
               >
-                <Send size={14} /> {publish.isPending ? 'Publicando…' : 'Publicar campaña'}
+                <Send size={14} /> {publish.isPending ? 'Enviando a Meta…' : 'Crear anuncios pausados en Meta'}
               </button>
             </div>
           )}

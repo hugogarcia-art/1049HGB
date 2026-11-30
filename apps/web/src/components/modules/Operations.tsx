@@ -264,6 +264,16 @@ export function WhatsappModule() {
     onError: (error: Error) => notify(error.message, 'error'),
   });
 
+  const connectFromEnv = useMutation({
+    mutationFn: () => api.post('/whatsapp/connect/env', {}),
+    onSuccess: (result: any) => {
+      notify(result.note ?? 'Cuenta configurada desde el servidor', 'success');
+      queryClient.invalidateQueries({ queryKey: ['whatsapp-status'] });
+      queryClient.invalidateQueries({ queryKey: ['whatsapp-templates'] });
+    },
+    onError: (error: Error) => notify(error.message, 'error'),
+  });
+
   const testSend = useMutation({
     mutationFn: () => api.post('/whatsapp/test-send', testForm),
     onSuccess: () => { setTestOpen(false); notify('Mensaje de prueba enviado a través de la API oficial', 'success'); },
@@ -282,6 +292,9 @@ export function WhatsappModule() {
         actions={
           <>
             <button className="btn" type="button" onClick={() => status.refetch()}><RefreshCw size={14} /> Verificar estado</button>
+            <button className="btn" type="button" onClick={() => connectFromEnv.mutate()} disabled={connectFromEnv.isPending}>
+              <ShieldCheck size={14} /> {connectFromEnv.isPending ? 'Importando…' : 'Usar configuración .env'}
+            </button>
             <button className="btn" type="button" onClick={launchEmbeddedSignup} disabled={signupLoading}>
               <MessageCircle size={14} /> {signupLoading ? 'Abriendo Meta…' : 'Embedded Signup'}
             </button>

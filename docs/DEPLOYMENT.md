@@ -41,6 +41,14 @@ Definir `SEED_SUPERADMIN_EMAIL` y `SEED_SUPERADMIN_PASSWORD` antes del primer ar
 - [ ] Verify token coincidente.
 - [ ] Embedded Signup config creado.
 
+## 6.1 Facebook / Instagram / Meta Ads
+- Configurar `META_OAUTH_REDIRECT_URI` en la API con la ruta de callback de la web. En Render: `https://reenwhats-web.onrender.com/meta/callback`.
+- Registrar exactamente esa misma URI en Meta Login for Business > Valid OAuth Redirect URIs.
+- Añadir los dominios `reenwhats-web.onrender.com` y `reenwhats-api.onrender.com` a App Domains.
+- La conexión solicita `pages_show_list`, `pages_read_engagement`, `pages_manage_posts`, `instagram_basic`, `instagram_content_publish`, `ads_read`, `ads_management` y `business_management`. Solicitar revisión/acceso avanzado para publicar con usuarios que no sean roles de la app.
+- ReenAds crea campañas y anuncios en estado pausado para revisión; no activa gasto automáticamente.
+- ReenManager publica en el feed de páginas de Facebook. La publicación directa en Instagram, Stories y Reels requiere implementación/permisos adicionales.
+
 ## 7. Monitoreo
 - [ ] Logs centralizados (pino/winston).
 - [ ] Health check endpoint (`/api/health`).
