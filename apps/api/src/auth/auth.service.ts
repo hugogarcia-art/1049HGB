@@ -111,12 +111,14 @@ export class AuthService {
     try {
       return await this.authenticate(input);
     } catch (error) {
+      if (error instanceof ConflictException || error instanceof UnauthorizedException) throw error;
       const cause = error && typeof error === 'object' && 'cause' in error
         ? String((error as { cause?: unknown }).cause instanceof Error
           ? (error as { cause: Error }).cause.message
           : (error as { cause?: unknown }).cause)
         : '';
-      if (cause) throw new ConflictException(cause);
+      const message = cause || (error instanceof Error ? error.message : 'Error desconocido de autenticación');
+      if (message) throw new ConflictException(message);
       throw error;
     }
   }
