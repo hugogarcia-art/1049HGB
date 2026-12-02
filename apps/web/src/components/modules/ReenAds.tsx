@@ -3,7 +3,7 @@
 import dynamic from 'next/dynamic';
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { MapPin, Megaphone, Send, Sparkles } from 'lucide-react';
+import { Megaphone, Plus, Send, Sparkles } from 'lucide-react';
 import { api } from '@/lib/api';
 import { useToast } from '../Providers';
 import { Card, EmptyState, LoadingState, Notice, PageHeading, Pill } from '../ui';
@@ -93,9 +93,21 @@ type GeoSearchResult = {
 type GeoSelection = GeoSearchResult & {
   source: 'meta' | 'map';
   id: string;
+  radiusKm?: number;
 };
 
-function buildAudience(locations: GeoSelection[], radiusKm: number) {
+const BOLIVIA_LOCATION: GeoSearchResult = {
+  key: 'BO',
+  name: 'Bolivia',
+  type: 'country',
+  countryCode: 'BO',
+  countryName: 'Bolivia',
+  region: null,
+  latitude: null,
+  longitude: null,
+};
+
+function buildAudience(locations: GeoSelection[]) {
   const countries = new Set<string>();
   const regions: Array<{ key: string }> = [];
   const cities: Array<{ key: string; radius: number; distance_unit: 'kilometer' }> = [];
@@ -104,12 +116,12 @@ function buildAudience(locations: GeoSelection[], radiusKm: number) {
   for (const location of locations) {
     if (location.source === 'map') {
       if (location.latitude !== null && location.longitude !== null) {
-        customLocations.push({ latitude: location.latitude, longitude: location.longitude, radius: radiusKm, distance_unit: 'kilometer' });
+        customLocations.push({ latitude: location.latitude, longitude: location.longitude, radius: location.radiusKm ?? 10, distance_unit: 'kilometer' });
       }
     } else if (location.type.toLowerCase() === 'country') {
       if (location.countryCode) countries.add(location.countryCode);
     } else if (location.type.toLowerCase() === 'city') {
-      cities.push({ key: location.key, radius: radiusKm, distance_unit: 'kilometer' });
+      cities.push({ key: location.key, radius: location.radiusKm ?? 10, distance_unit: 'kilometer' });
     } else {
       regions.push({ key: location.key });
     }
@@ -145,7 +157,8 @@ export function ReenAdsModule() {
   const [placementIds, setPlacementIds] = useState<string[]>(['facebook_feed']);
   const [locationQuery, setLocationQuery] = useState('');
   const [selectedLocations, setSelectedLocations] = useState<GeoSelection[]>([]);
-  const [mapPoint, setMapPoint] = useState<{ latitude: number; longitude: number } | null>(null);
+  const [pendingMapPoint, setPendingMapPoint] = useState<{ latitude: number; longitude: number } | null>(null);
+  const [isAddingLocation, setIsAddingLocation] = useState(true);
   const [radiusKm, setRadiusKm] = useState('10');
 
   const campaigns = useQuery({ queryKey: ['reenads'], queryFn: () => api.get<AdCampaign[]>('/reenads/campaigns').catch(() => []) });
@@ -154,10 +167,12 @@ export function ReenAdsModule() {
     queryFn: () => api.get<MetaConnection>('/social/meta/connection'),
     retry: false,
   });
+  const normalizedLocationQuery = locationQuery.trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const isBoliviaQuery = normalizedLocationQuery === 'bolivia';
   const locationSearch = useQuery({
     queryKey: ['reenads-locations', locationQuery],
     queryFn: () => api.get<GeoSearchResult[]>(`/reenads/locations?q=${encodeURIComponent(locationQuery.trim())}`),
-    enabled: metaConnection.data?.status === 'connected' && locationQuery.trim().length >= 2,
+    enabled: metaConnection.data?.status === 'connected' && locationQuery.trim().length >= 2 && !isBoliviaQuery,
     staleTime: 30_000,
     retry: false,
   });
@@ -165,8 +180,13 @@ export function ReenAdsModule() {
   useEffect(() => {
     const connection = metaConnection.data;
     if (!connection) return;
-    if (!adAccountId && connection.adAccounts?.length) {
-      setAdAccountId(connection.selectedAdAccountId ?? connection.adAccounts[0].accountId);
+    const bolivianAccounts = (connection.adAccounts ?? []).filter((account) => account.currency?.toUpperCase() === 'BOB');
+    if (adAccountId && !bolivianAccounts.some((account) => account.accountId === adAccountId)) {
+      setAdAccountId('');
+    } else if (!adAccountId && bolivianAccounts.length) {
+      const selectedAccount = bolivianAccounts.find((account) =>
+        account.accountId === connection.selectedAdAccountId || account.id === connection.selectedAdAccountId);
+      setAdAccountId(selectedAccount?.accountId ?? bolivianAccounts[0].accountId);
     }
     if (!pageId && connection.pages?.length) {
       setPageId(connection.selectedPageId ?? connection.pages[0].id);
@@ -179,7 +199,20 @@ export function ReenAdsModule() {
     return () => urls.forEach((url) => URL.revokeObjectURL(url));
   }, [files]);
 
-  const selectedAccount = metaConnection.data?.adAccounts?.find((account) => account.accountId === adAccountId);
+  const bolivianAccounts = (metaConnection.data?.adAccounts ?? []).filter((account) => account.currency?.toUpperCase() === 'BOB');
+  const selectedAccount = bolivianAccounts.find((account) => account.accountId === adAccountId);
+  const locationResults = isBoliviaQuery ? [BOLIVIA_LOCATION] : (locationSearch.data ?? []);
+  const mapLocations = selectedLocations.reduce<Array<{ id: string; latitude: number; longitude: number; radiusKm: number }>>((result, location) => {
+    if (location.latitude !== null && location.longitude !== null) {
+      result.push({
+        id: location.id,
+        latitude: location.latitude,
+        longitude: location.longitude,
+        radiusKm: location.radiusKm ?? 10,
+      });
+    }
+    return result;
+  }, []);
   const selectedPage = metaConnection.data?.pages?.find((page) => page.id === pageId);
   const hasInstagram = metaConnection.data?.instagramAccounts?.some((account) => account.pageId === pageId) ?? false;
   const canCreate = metaConnection.data?.status === 'connected' && Boolean(adAccountId && pageId);
@@ -214,9 +247,9 @@ export function ReenAdsModule() {
           dailyBudget: Number(dailyBudget),
           lifetimeBudget: Number(lifetimeBudget),
           durationDays: Number(durationDays),
-          currency: selectedAccount?.currency ?? 'BOB',
+          currency: 'BOB',
         },
-        audience: buildAudience(selectedLocations, Number(radiusKm)),
+        audience: buildAudience(selectedLocations),
         placements: placementIds,
         publishToPage,
       });
@@ -258,14 +291,33 @@ export function ReenAdsModule() {
   }
 
   function addMetaLocation(location: GeoSearchResult) {
-    const selection: GeoSelection = { ...location, source: 'meta', id: `meta:${location.key}` };
-    setSelectedLocations((current) => current.some((item) => item.id === selection.id) ? current : [...current, selection]);
-    if (location.latitude !== null && location.longitude !== null) {
-      setMapPoint({ latitude: location.latitude, longitude: location.longitude });
+    if (selectedLocations.length >= 25) {
+      notify('Puedes agregar hasta 25 ubicaciones por campaña.', 'error');
+      return;
     }
+    const selection: GeoSelection = {
+      ...location,
+      source: 'meta',
+      id: `meta:${location.key}`,
+      ...(location.type.toLowerCase() === 'city' ? { radiusKm: Math.max(1, Number(radiusKm) || 10) } : {}),
+    };
+    if (selectedLocations.some((item) => item.id === selection.id)) {
+      notify('Esa ubicación ya está agregada.', 'info');
+      return;
+    }
+    setSelectedLocations((current) => current.some((item) => item.id === selection.id) ? current : [...current, selection]);
+    setLocationQuery('');
+    setPendingMapPoint(null);
+    setIsAddingLocation(false);
   }
 
-  function addMapLocation(point: { latitude: number; longitude: number }) {
+  function addMapLocation() {
+    if (!pendingMapPoint) return;
+    if (selectedLocations.length >= 25) {
+      notify('Puedes agregar hasta 25 ubicaciones por campaña.', 'error');
+      return;
+    }
+    const point = pendingMapPoint;
     const selection: GeoSelection = {
       key: '',
       name: `Punto ${point.latitude.toFixed(4)}, ${point.longitude.toFixed(4)}`,
@@ -277,9 +329,16 @@ export function ReenAdsModule() {
       longitude: point.longitude,
       source: 'map',
       id: `map:${point.latitude.toFixed(4)}:${point.longitude.toFixed(4)}`,
+      radiusKm: Math.max(1, Number(radiusKm) || 10),
     };
-    setMapPoint(point);
-    setSelectedLocations((current) => [...current.filter((item) => item.source !== 'map'), selection]);
+    if (selectedLocations.some((item) => item.id === selection.id)) {
+      notify('Ese punto ya está agregado.', 'info');
+      return;
+    }
+    setSelectedLocations((current) => [...current, selection]);
+    setPendingMapPoint(null);
+    setLocationQuery('');
+    setIsAddingLocation(false);
   }
 
   function togglePlacement(placement: string) {
@@ -323,12 +382,15 @@ export function ReenAdsModule() {
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
             <div>
               <label className="label" htmlFor="reenads-ad-account">Cuenta publicitaria</label>
-              <select id="reenads-ad-account" className="input" value={adAccountId} onChange={(event) => setAdAccountId(event.target.value)} disabled={Boolean(generated) || !metaConnection.data?.adAccounts?.length}>
+              <select id="reenads-ad-account" className="input" value={adAccountId} onChange={(event) => setAdAccountId(event.target.value)} disabled={Boolean(generated) || !bolivianAccounts.length}>
                 <option value="">Selecciona una cuenta publicitaria</option>
-                {(metaConnection.data?.adAccounts ?? []).map((account) => (
-                  <option key={account.id} value={account.accountId}>{account.name} · {account.accountId} · {account.currency ?? 'moneda de Meta'}</option>
+                {bolivianAccounts.map((account) => (
+                  <option key={account.id} value={account.accountId}>{account.name} · {account.accountId} · Bolivianos (BOB)</option>
                 ))}
               </select>
+              {metaConnection.data?.status === 'connected' && !bolivianAccounts.length ? (
+                <Notice>No hay cuentas publicitarias en bolivianos (BOB) conectadas. Conecta una cuenta de Meta cuya moneda sea BOB para crear campañas en Bs.</Notice>
+              ) : null}
             </div>
             <div>
               <label className="label" htmlFor="reenads-page">Página que representa el anuncio</label>
@@ -362,7 +424,7 @@ export function ReenAdsModule() {
                 </select>
               </div>
               <div>
-                <label className="label" htmlFor="reenads-budget">{budgetMode === 'daily' ? 'Importe diario' : 'Importe total'} ({selectedAccount?.currency ?? 'BOB'})</label>
+                <label className="label" htmlFor="reenads-budget">{budgetMode === 'daily' ? 'Importe diario' : 'Importe total'} (Bolivianos · Bs)</label>
                 <input id="reenads-budget" className="input" type="number" min="1" step="1" value={budgetMode === 'daily' ? dailyBudget : lifetimeBudget} onChange={(event) => budgetMode === 'daily' ? setDailyBudget(event.target.value) : setLifetimeBudget(event.target.value)} disabled={Boolean(generated)} />
               </div>
             </div>
@@ -379,52 +441,79 @@ export function ReenAdsModule() {
           </div>
         </Card>
 
-        <Card title="2. Ubicación y ubicaciones del anuncio" subtitle="Busca un territorio de Meta o marca un punto del mapa">
+        <Card title="2. Ubicaciones geográficas" subtitle="Agrega hasta 25 ubicaciones y define un radio para cada ciudad o punto">
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-            <div>
-              <label className="label" htmlFor="reenads-location-search">Buscar país, departamento, provincia o ciudad</label>
-              <input id="reenads-location-search" className="input" value={locationQuery} onChange={(event) => setLocationQuery(event.target.value)} placeholder="Ej.: Bolivia, Cochabamba, Quillacollo" disabled={Boolean(generated) || !canCreate} />
-              {locationSearch.isLoading ? <div style={{ fontSize: 10, color: 'var(--muted)', marginTop: 6 }}>Buscando ubicaciones de Meta…</div> : null}
-              {locationSearch.isError ? <Notice>No se pudieron consultar ubicaciones. Comprueba la conexión de Meta e inténtalo de nuevo.</Notice> : null}
-              {locationQuery.trim().length >= 2 && locationSearch.data?.length ? (
-                <div className="glass-subtle" style={{ maxHeight: 180, overflowY: 'auto', marginTop: 6 }}>
-                  {locationSearch.data.map((location) => (
-                    <button key={location.key} className="btn btn-ghost" type="button" onClick={() => addMetaLocation(location)} style={{ width: '100%', justifyContent: 'flex-start', borderRadius: 0 }}>
-                      <MapPin size={13} /> {location.name} · {location.type}{location.region ? ` · ${location.region}` : ''}{location.countryName ? ` · ${location.countryName}` : ''}
+            {selectedLocations.length ? (
+              <div>
+                <div className="label">Ubicaciones agregadas ({selectedLocations.length}/25)</div>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                  {selectedLocations.map((location) => (
+                    <button
+                      key={location.id}
+                      className="pill"
+                      type="button"
+                      disabled={Boolean(generated)}
+                      onClick={() => setSelectedLocations((items) => items.filter((item) => item.id !== location.id))}
+                      title="Quitar ubicación"
+                    >
+                      {location.name}{location.type.toLowerCase() === 'country' ? ' · país completo' : location.type.toLowerCase() === 'city' || location.source === 'map' ? ` · radio ${location.radiusKm} km` : ' · región completa'} ×
                     </button>
                   ))}
                 </div>
-              ) : null}
-            </div>
-            <div className="grid-2">
-              <div>
-                <label className="label" htmlFor="reenads-radius">Radio alrededor de ciudades/puntos (km)</label>
-                <input id="reenads-radius" className="input" type="number" min="1" max="100" value={radiusKm} onChange={(event) => setRadiusKm(event.target.value)} disabled={Boolean(generated)} />
-              </div>
-              <div style={{ display: 'flex', alignItems: 'end', color: 'var(--muted)', fontSize: 10, lineHeight: 1.5 }}>
-                Los departamentos y países usan el límite oficial de Meta; el radio se aplica a ciudades y puntos del mapa.
-              </div>
-            </div>
-            <div style={{ pointerEvents: generated ? 'none' : 'auto', opacity: generated ? 0.7 : 1 }}>
-              <ReenAdsLocationMap point={mapPoint} radiusKm={Math.max(1, Number(radiusKm) || 1)} onSelect={addMapLocation} />
-            </div>
-            <div style={{ fontSize: 10, color: 'var(--muted)' }}>Haz clic en el mapa para añadir un punto; puedes combinarlo con ubicaciones buscadas.</div>
-            {selectedLocations.length ? (
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-                {selectedLocations.map((location) => (
-                  <button
-                    key={location.id}
-                    className="pill"
-                    type="button"
-                    disabled={Boolean(generated)}
-                    onClick={() => setSelectedLocations((items) => items.filter((item) => item.id !== location.id))}
-                    title="Quitar ubicación"
-                  >
-                    {location.name} ×
-                  </button>
-                ))}
               </div>
             ) : <div style={{ color: 'var(--muted)', fontSize: 10 }}>Aún no hay ubicaciones seleccionadas.</div>}
+            {selectedLocations.length > 0 && !isAddingLocation ? (
+              <button className="btn btn-ghost" type="button" disabled={Boolean(generated) || selectedLocations.length >= 25} onClick={() => setIsAddingLocation(true)}>
+                <Plus size={14} /> Agregar otra ubicación ({selectedLocations.length}/25)
+              </button>
+            ) : null}
+            {isAddingLocation ? (
+              <>
+                <div>
+                  <label className="label" htmlFor="reenads-location-search">Buscar país, departamento, provincia o ciudad</label>
+                  <input id="reenads-location-search" className="input" value={locationQuery} onChange={(event) => setLocationQuery(event.target.value)} placeholder="Ej.: Bolivia, Cochabamba, Quillacollo" disabled={Boolean(generated) || !canCreate || selectedLocations.length >= 25} />
+                  {locationSearch.isLoading ? <div style={{ fontSize: 10, color: 'var(--muted)', marginTop: 6 }}>Buscando ubicaciones de Meta…</div> : null}
+                  {locationSearch.isError ? <Notice>No se pudieron consultar ubicaciones. Comprueba la conexión de Meta e inténtalo de nuevo.</Notice> : null}
+                  {locationQuery.trim().length >= 2 && locationResults.length ? (
+                    <div className="glass-subtle" style={{ maxHeight: 180, overflowY: 'auto', marginTop: 6 }}>
+                      {locationResults.map((location) => (
+                        <button key={location.key} className="btn btn-ghost" type="button" disabled={Boolean(generated) || selectedLocations.length >= 25} onClick={() => addMetaLocation(location)} style={{ width: '100%', justifyContent: 'flex-start', borderRadius: 0 }}>
+                          <Plus size={13} /> {location.name} · {location.type.toLowerCase() === 'country' ? 'País completo' : `${location.type}${location.region ? ` · ${location.region}` : ''}${location.countryName ? ` · ${location.countryName}` : ''}`}
+                        </button>
+                      ))}
+                    </div>
+                  ) : null}
+                </div>
+                <div className="grid-2">
+                  <div>
+                    <label className="label" htmlFor="reenads-radius">Radio para la próxima ciudad o punto (km)</label>
+                    <input id="reenads-radius" className="input" type="number" min="1" max="100" value={radiusKm} onChange={(event) => setRadiusKm(event.target.value)} disabled={Boolean(generated) || selectedLocations.length >= 25} />
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'end', color: 'var(--muted)', fontSize: 10, lineHeight: 1.5 }}>
+                    El país o departamento usa su límite completo. El radio se guarda por separado para cada ciudad o punto agregado.
+                  </div>
+                </div>
+                {pendingMapPoint ? (
+                  <button className="btn btn-ghost" type="button" disabled={Boolean(generated) || selectedLocations.length >= 25} onClick={addMapLocation}>
+                    <Plus size={14} /> Agregar punto con radio de {Math.max(1, Number(radiusKm) || 1)} km
+                  </button>
+                ) : null}
+                {selectedLocations.length > 0 ? (
+                  <button className="btn btn-ghost" type="button" onClick={() => { setPendingMapPoint(null); setIsAddingLocation(false); }}>Listo</button>
+                ) : null}
+              </>
+            ) : null}
+            <div style={{ pointerEvents: generated || !isAddingLocation ? 'none' : 'auto', opacity: generated || !isAddingLocation ? 0.7 : 1 }}>
+              <ReenAdsLocationMap
+                locations={mapLocations}
+                pendingPoint={pendingMapPoint}
+                pendingRadiusKm={Math.max(1, Number(radiusKm) || 1)}
+                onSelect={setPendingMapPoint}
+              />
+            </div>
+            <div style={{ fontSize: 10, color: 'var(--muted)' }}>
+              {isAddingLocation ? 'Haz clic en el mapa para marcar un punto y agrégalo con el radio configurado.' : 'Las ubicaciones con radio agregado se muestran en el mapa. Usa “Agregar otra ubicación” para editar.'}
+            </div>
             <div>
               <label className="label">Dónde aparecerá el anuncio</label>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
@@ -534,7 +623,7 @@ export function ReenAdsModule() {
                 </div>
               ) : null}
               <div className="glass-subtle" style={{ padding: 10, fontSize: 10, color: 'var(--muted)' }}>
-                {OBJECTIVES.find((item) => item.value === generated.objective)?.label ?? generated.objective} · {budgetMode === 'daily' ? `${dailyBudget} ${selectedAccount?.currency ?? 'BOB'} / día` : `${lifetimeBudget} ${selectedAccount?.currency ?? 'BOB'} total`} · {selectedPage?.name}
+                {OBJECTIVES.find((item) => item.value === generated.objective)?.label ?? generated.objective} · {budgetMode === 'daily' ? `Bs ${dailyBudget} / día` : `Bs ${lifetimeBudget} total`} · {selectedPage?.name}
               </div>
               {generated.variants.map((variant, index) => (
                 <div key={variant.id} className="glass-subtle" style={{ padding: 10 }}>

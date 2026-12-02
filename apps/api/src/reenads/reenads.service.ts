@@ -38,6 +38,29 @@ type GenerateCampaignInput = {
 };
 type PublishInput = { adAccountId?: string; pageId?: string; publishToMeta?: boolean; publishToPage?: boolean; strategyId?: string; variantId?: string };
 
+const MAX_REENADS_LOCATIONS = 25;
+
+export function validateReenAdsAudience(audience: unknown) {
+  if (!audience || typeof audience !== 'object') return;
+  const geoLocations = (audience as Record<string, unknown>).geo_locations;
+  if (!geoLocations || typeof geoLocations !== 'object') return;
+  const geo = geoLocations as Record<string, unknown>;
+  const countries = Array.isArray(geo.countries) ? geo.countries : [];
+  const regions = Array.isArray(geo.regions) ? geo.regions : [];
+  const cities = Array.isArray(geo.cities) ? geo.cities : [];
+  const customLocations = Array.isArray(geo.custom_locations) ? geo.custom_locations : [];
+  if (countries.length + regions.length + cities.length + customLocations.length > MAX_REENADS_LOCATIONS) {
+    throw new BadRequestException(`Puedes agregar hasta ${MAX_REENADS_LOCATIONS} ubicaciones por campaña`);
+  }
+  for (const location of [...cities, ...customLocations]) {
+    if (!location || typeof location !== 'object') continue;
+    const radius = Number((location as Record<string, unknown>).radius);
+    if (!Number.isFinite(radius) || radius < 1 || radius > 100) {
+      throw new BadRequestException('El radio de cada ciudad o punto debe estar entre 1 y 100 km');
+    }
+  }
+}
+
 function cleanText(value: unknown, max = 4000) {
   if (typeof value !== 'string') return undefined;
   const trimmed = value.trim().replace(/\s+/g, ' ');
@@ -249,16 +272,20 @@ export class ReenAdsService {
     const active = await this.meta.getActiveToken(tenantId);
     const adAccountId = (input.adAccountId ?? active.adAccountId).replace(/^act_/, '');
     const pageId = input.pageId ?? active.pageId;
-    const availableAccounts = Array.isArray(connection?.adAccounts) ? connection.adAccounts as Array<{ id?: string; accountId?: string }> : [];
+    const availableAccounts = Array.isArray(connection?.adAccounts) ? connection.adAccounts as Array<{ id?: string; accountId?: string; currency?: string }> : [];
     const availablePages = Array.isArray(connection?.pages) ? connection.pages as Array<{ id?: string }> : [];
-    if (input.adAccountId && availableAccounts.length && !availableAccounts.some((account) => (account.accountId ?? account.id ?? '').replace(/^act_/, '') === adAccountId)) {
+    const selectedAccount = availableAccounts.find((account) => (account.accountId ?? account.id ?? '').replace(/^act_/, '') === adAccountId);
+    if (input.adAccountId && availableAccounts.length && !selectedAccount) {
       throw new BadRequestException('La cuenta publicitaria seleccionada no pertenece a la conexión de Meta');
+    }
+    if (selectedAccount && selectedAccount.currency?.toUpperCase() !== 'BOB') {
+      throw new BadRequestException('Selecciona una cuenta publicitaria configurada en bolivianos (BOB)');
     }
     if (input.pageId && availablePages.length && !availablePages.some((page) => page.id === pageId)) {
       throw new BadRequestException('La página seleccionada no pertenece a la conexión de Meta');
     }
 
-    const budget = { dailyBudget: 50, currency: 'BOB', ...(input.budget ?? {}) } as Record<string, unknown>;
+    const budget = { dailyBudget: 50, ...(input.budget ?? {}), currency: 'BOB' } as Record<string, unknown>;
     const budgetMode = input.budgetMode ?? (budget.mode === 'lifetime' ? 'lifetime' : 'daily');
     const budgetAmount = Number(budgetMode === 'lifetime' ? budget.lifetimeBudget : budget.dailyBudget);
     if (!Number.isFinite(budgetAmount) || budgetAmount <= 0) throw new BadRequestException('El presupuesto debe ser mayor que cero');
@@ -266,6 +293,7 @@ export class ReenAdsService {
     if (budgetMode === 'lifetime' && (!Number.isInteger(durationDays) || durationDays < 1 || durationDays > 90)) {
       throw new BadRequestException('La duración del presupuesto total debe estar entre 1 y 90 días');
     }
+    validateReenAdsAudience(input.audience);
 
     const image = await this.resolveImage(tenantId, assetMediaIds[0] ?? input.imageMediaId, input.imageUrl);
     if (!image.imageUrl) throw new BadRequestException('Debes enviar imageMediaId o imageUrl');
@@ -504,10 +532,14 @@ export class ReenAdsService {
     const account = String(input.adAccountId ?? metadata.adAccountId ?? active.adAccountId ?? '').replace(/^act_/, '');
     const targetPageId = String(input.pageId ?? metadata.pageId ?? active.pageId ?? '');
     if (!account || !targetPageId) throw new ServiceUnavailableException('Faltan META_AD_ACCOUNT_ID o META_PAGE_ID/page seleccionada');
-    const availableAccounts = Array.isArray(connection?.adAccounts) ? connection.adAccounts as Array<{ id?: string; accountId?: string }> : [];
+    const availableAccounts = Array.isArray(connection?.adAccounts) ? connection.adAccounts as Array<{ id?: string; accountId?: string; currency?: string }> : [];
     const availablePages = Array.isArray(connection?.pages) ? connection.pages as Array<{ id?: string }> : [];
-    if (availableAccounts.length && !availableAccounts.some((item) => (item.accountId ?? item.id ?? '').replace(/^act_/, '') === account)) {
+    const selectedAccount = availableAccounts.find((item) => (item.accountId ?? item.id ?? '').replace(/^act_/, '') === account);
+    if (availableAccounts.length && !selectedAccount) {
       throw new BadRequestException('La cuenta publicitaria de esta campaña ya no está disponible en la conexión de Meta');
+    }
+    if (selectedAccount && selectedAccount.currency?.toUpperCase() !== 'BOB') {
+      throw new BadRequestException('Esta campaña requiere una cuenta publicitaria configurada en bolivianos (BOB)');
     }
     if (availablePages.length && !availablePages.some((item) => item.id === targetPageId)) {
       throw new BadRequestException('La página de esta campaña ya no está disponible en la conexión de Meta');
@@ -518,6 +550,7 @@ export class ReenAdsService {
 
     const strategies = (campaign.strategies ?? []).filter((s: any) => !input.strategyId || s.id === input.strategyId);
     const variants = (campaign.variants ?? []).filter((v: any) => !input.variantId || v.id === input.variantId);
+    validateReenAdsAudience(campaign.audience);
     const work = strategies.length ? strategies : [null];
     const accountPath = `act_${account}`;
     const assetMediaIds = Array.isArray(metadata.assetMediaIds) ? metadata.assetMediaIds.filter((assetId: unknown): assetId is string => typeof assetId === 'string') : [];
