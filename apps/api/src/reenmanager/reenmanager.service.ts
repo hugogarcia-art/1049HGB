@@ -6,7 +6,7 @@ import { and, desc, eq } from 'drizzle-orm';
 import { mediaFiles, socialContentItems, socialContentVariants, withTenant } from '@sr/database';
 import { MetaSocialService } from '../social/meta-social.service';
 
-const PLACEMENTS = ['feed', 'story', 'reel', 'post'] as const;
+const PLACEMENTS = ['feed', 'post', 'instagram_feed', 'story', 'reel'] as const;
 type Placement = typeof PLACEMENTS[number];
 
 type GenerateInput = { prompt: string; imageMediaId?: string; imageUrl?: string; title?: string; placements?: Array<Placement | 'all'> };
@@ -73,7 +73,7 @@ export class ReenManagerService {
           temperature: 0.4,
           response_format: { type: 'json_object' },
           messages: [
-            { role: 'system', content: 'Genera contenido para Facebook en español. Responde SOLO JSON: {"title":"...","variants":[{"placement":"feed|story|reel|post","headline":"...","caption":"...","cta":"...","hashtags":["#..."]}]}. Debe incluir feed,story,reel,post. No inventes precios ni promesas falsas.' },
+            { role: 'system', content: 'Genera contenido en español para Facebook e Instagram. Responde SOLO JSON: {"title":"...","variants":[{"placement":"feed|post|instagram_feed|story|reel","headline":"...","caption":"...","cta":"...","hashtags":["#..."]}]}. Debe incluir feed,post,instagram_feed,story,reel. No inventes precios ni promesas falsas.' },
             { role: 'user', content: `Prompt: ${prompt}\nImagen: ${imageUrl ?? 'no especificada'}` },
           ],
         }),
@@ -248,13 +248,24 @@ export class ReenManagerService {
     return this.get(tenantId, id);
   }
 
-  private async publishToFacebook(tenantId: string, item: any, variant: any) {
-    const { token, pageId } = await this.meta.getActiveToken(tenantId);
+  private async publishVariant(tenantId: string, item: any, variant: any) {
+    const { token, pageId, instagramAccountId } = await this.meta.getActiveToken(tenantId);
     const targetPageId = pageId;
-    if (!targetPageId) throw new ServiceUnavailableException('Falta PAGE_ID para publicar. Conecta Facebook o configura META_PAGE_ID.');
     const imageUrl = variant.mediaUrl ?? item.imageUrl;
     if (!imageUrl) throw new BadRequestException('La variante no tiene imagen');
 
+    if (variant.placement === 'instagram_feed') {
+      if (!instagramAccountId) {
+        throw new ServiceUnavailableException('La página seleccionada no tiene una cuenta de Instagram Business conectada.');
+      }
+      const caption = [variant.headline, variant.caption, ...(variant.hashtags ?? [])].filter(Boolean).join('\n\n');
+      const container = await this.meta.graphPost(`${instagramAccountId}/media`, token, { image_url: imageUrl, caption });
+      if (!container?.id) throw new ServiceUnavailableException('Instagram no devolvió el identificador de la publicación.');
+      const published = await this.meta.graphPost(`${instagramAccountId}/media_publish`, token, { creation_id: container.id });
+      return { ...published, creationId: container.id };
+    }
+
+    if (!targetPageId) throw new ServiceUnavailableException('Falta PAGE_ID para publicar. Conecta Facebook o configura META_PAGE_ID.');
     if (variant.placement === 'feed' || variant.placement === 'post') {
       // Photo post to page feed
       return this.meta.graphPost(`${targetPageId}/photos`, token, { url: imageUrl, caption: [variant.headline, variant.caption, ...(variant.hashtags ?? [])].filter(Boolean).join('\n\n'), published: true });
@@ -274,7 +285,7 @@ export class ReenManagerService {
     const results: any[] = [];
     for (const variant of selected) {
       try {
-        const response = await this.publishToFacebook(tenantId, item, variant);
+        const response = await this.publishVariant(tenantId, item, variant);
         await withTenant(tenantId, (tx) => tx.update(socialContentVariants).set({ status: 'published', publishResult: response, error: null, publishedAt: new Date(), updatedAt: new Date() }).where(eq(socialContentVariants.id, variant.id)));
         results.push({ variantId: variant.id, placement: variant.placement, status: 'published', response });
       } catch (error) {

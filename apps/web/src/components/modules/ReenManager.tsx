@@ -11,6 +11,7 @@ import { MetaConnectionCard } from './MetaConnectionCard';
 const LOCATIONS = [
   { id: 'feed', label: 'Feed de página (Facebook)' },
   { id: 'post', label: 'Publicación de página (Facebook)' },
+  { id: 'instagram_feed', label: 'Feed de Instagram' },
   { id: 'story', label: 'Historias (vista previa; publicación no disponible)' },
   { id: 'reel', label: 'Reels (vista previa; publicación no disponible)' },
 ];
@@ -39,6 +40,7 @@ type MetaConnection = {
   status: string;
   selectedPageId?: string | null;
   pages?: Array<{ id: string; name: string }>;
+  instagramAccounts?: Array<{ id: string; username?: string; pageId?: string; pageName?: string }>;
 };
 
 export function ReenManagerModule() {
@@ -99,13 +101,13 @@ export function ReenManagerModule() {
       if (!content) throw new Error('Genera primero el contenido');
       const variant = content.variants.find((item) => item.id === selectedVariant);
       if (!variant) throw new Error('Selecciona una publicación');
-      if (!['feed', 'post'].includes(variant.placement)) {
-        throw new Error('La publicación automática solo está disponible para el feed de una página de Facebook.');
+      if (!['feed', 'post', 'instagram_feed'].includes(variant.placement)) {
+        throw new Error('La publicación automática solo está disponible para los feeds de Facebook e Instagram.');
       }
       await api.patch(`/reenmanager/content/${content.id}`, {
         variants: content.variants.map((item) => ({ id: item.id, selected: item.id === variant.id })),
       });
-      return api.post<{ item: SocialContent; results: Array<{ status: string; error?: string }> }>(
+      return api.post<{ item: SocialContent; results: Array<{ status: string; error?: string; placement?: string }> }>(
         `/reenmanager/content/${content.id}/publish`,
         { placements: [variant.placement] },
       );
@@ -118,7 +120,12 @@ export function ReenManagerModule() {
         setPublished(false);
         return;
       }
-      notify('Publicación enviada a la página de Facebook.', 'success');
+      notify(
+        result.results.some((item) => item.placement === 'instagram_feed')
+          ? 'Publicación enviada a Instagram.'
+          : 'Publicación enviada a la página de Facebook.',
+        'success',
+      );
       setPublished(true);
     },
     onError: (error: Error) => notify(error.message, 'error'),
@@ -136,7 +143,10 @@ export function ReenManagerModule() {
 
   const selected = content?.variants.find((variant) => variant.id === selectedVariant);
   const selectedPage = metaConnection.data?.pages?.find((page) => page.id === metaConnection.data?.selectedPageId);
-  const canPublishSelected = selected ? ['feed', 'post'].includes(selected.placement) : false;
+  const selectedInstagram = metaConnection.data?.instagramAccounts?.find((account) => account.pageId === metaConnection.data?.selectedPageId);
+  const canPublishSelected = selected
+    ? ['feed', 'post'].includes(selected.placement) || (selected.placement === 'instagram_feed' && Boolean(selectedInstagram))
+    : false;
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
@@ -165,6 +175,16 @@ export function ReenManagerModule() {
               {metaConnection.data?.status === 'connected' && !metaConnection.data?.pages?.length ? (
                 <div style={{ marginTop: 6, color: 'var(--muted)', fontSize: 10 }}>
                   No se encontraron páginas. Actualiza la conexión de Facebook para volver a autorizar las páginas disponibles.
+                </div>
+              ) : null}
+              {selectedInstagram ? (
+                <div style={{ marginTop: 6, color: 'var(--muted)', fontSize: 10 }}>
+                  Instagram vinculado: @{selectedInstagram.username ?? selectedInstagram.id}
+                </div>
+              ) : null}
+              {metaConnection.data?.status === 'connected' && metaConnection.data?.selectedPageId && !selectedInstagram ? (
+                <div style={{ marginTop: 6, color: 'var(--muted)', fontSize: 10 }}>
+                  Esta página no tiene un Instagram Business vinculado; podrás ver la vista previa, pero no publicar en Instagram.
                 </div>
               ) : null}
             </div>
@@ -207,7 +227,9 @@ export function ReenManagerModule() {
                   {LOCATIONS.find((location) => location.id === selected.placement)?.label}
                 </div>
                 <div style={{ background: '#fff', color: '#000', borderRadius: 8, padding: 8, fontSize: 11 }}>
-                  <strong>{selectedPage?.name ?? content?.title ?? 'ReenWhats'}</strong>
+                  <strong>{selected.placement === 'instagram_feed'
+                    ? selectedInstagram?.username ? `@${selectedInstagram.username}` : selectedPage?.name ?? 'Instagram'
+                    : selectedPage?.name ?? content?.title ?? 'ReenWhats'}</strong>
                   <p style={{ margin: '4px 0', whiteSpace: 'pre-wrap' }}>{selected.caption}</p>
                   {preview || selected.preview?.imageUrl ? (
                     <img
@@ -254,7 +276,11 @@ export function ReenManagerModule() {
           </div>
           <div style={{ marginTop: 14, display: 'flex', justifyContent: 'flex-end' }}>
             <button className="btn btn-primary" type="button" disabled={publish.isPending || !selectedVariant || !canPublishSelected || !metaConnection.data?.selectedPageId} onClick={() => publish.mutate()}>
-              <Megaphone size={14} /> {publish.isPending ? 'Publicando…' : canPublishSelected ? 'Publicar en Facebook' : 'Solo vista previa'}
+              <Megaphone size={14} /> {publish.isPending
+                ? 'Publicando…'
+                : canPublishSelected
+                  ? selected?.placement === 'instagram_feed' ? 'Publicar en Instagram' : 'Publicar en Facebook'
+                  : 'Solo vista previa'}
             </button>
           </div>
         </Card>

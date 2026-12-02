@@ -151,11 +151,15 @@ export class MetaSocialService {
     });
     const token = this.decryptToken(conn?.accessTokenEncrypted) || cfg.token;
     if (!token) throw new ServiceUnavailableException('Meta no está configurado. Conecta Facebook o configura META_ADS_ACCESS_TOKEN/META_SYSTEM_USER_TOKEN.');
+    const pageId = conn?.selectedPageId ?? cfg.pageId;
+    const instagramAccountId = Array.isArray(conn?.instagramAccounts)
+      ? conn.instagramAccounts.find((account: any) => String(account.pageId ?? '') === String(pageId))?.id
+      : undefined;
     return {
       token,
-      pageId: conn?.selectedPageId ?? cfg.pageId,
+      pageId,
       adAccountId: (conn?.selectedAdAccountId ?? cfg.adAccountId).replace(/^act_/, ''),
-      instagramAccountId: conn?.selectedInstagramAccountId ?? cfg.instagramAccountId,
+      instagramAccountId: instagramAccountId ?? (conn?.selectedPageId ? undefined : conn?.selectedInstagramAccountId ?? cfg.instagramAccountId),
       connection: conn ? { ...conn, accessTokenEncrypted: undefined, hasToken: Boolean(conn.accessTokenEncrypted) } : null,
     };
   }

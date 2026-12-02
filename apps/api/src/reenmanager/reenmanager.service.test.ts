@@ -73,6 +73,16 @@ const database = vi.hoisted(() => {
           };
         },
       }),
+      update: (table: typeof mediaTable | typeof itemsTable | typeof variantsTable) => ({
+        set: (values: Record<string, unknown>) => ({
+          where: async (conditions: Array<{ column: { name: string }; value: unknown }> | { column: { name: string }; value: unknown }) => {
+            const filters = Array.isArray(conditions) ? conditions : [conditions];
+            for (const row of tableRows(table)) {
+              if (filters.every(({ column, value }) => row[column.name] === value)) Object.assign(row, values);
+            }
+          },
+        }),
+      }),
     };
 
     const result = await work(tx);
@@ -125,12 +135,13 @@ describe('ReenManagerService', () => {
     const content = await service.generate('tenant-1', 'user-1', {
       prompt: 'Preparar publicación de un producto de prueba',
       imageUrl: 'https://cdn.example.test/product.jpg',
-      placements: ['feed'],
+      placements: ['feed', 'instagram_feed'],
     });
 
     expect(content.id).toBe('row-1');
-    expect(content.variants).toHaveLength(4);
+    expect(content.variants).toHaveLength(5);
     expect(content.variants.find((variant) => variant.placement === 'feed')?.selected).toBe(true);
+    expect(content.variants.find((variant) => variant.placement === 'instagram_feed')?.selected).toBe(true);
   });
 
   it('creates and stores an edited product image before generating its content previews', async () => {
@@ -173,9 +184,52 @@ describe('ReenManagerService', () => {
       expect(fetchMock).toHaveBeenCalledTimes(2);
       expect(content.metadata).toMatchObject({ imageGeneratedByAi: true, sourceImageMediaId: 'source-1' });
       expect(content.imageUrl).toContain('/api/reenads/public/media/tenant-2/row-1');
-      expect(content.variants).toHaveLength(4);
+      expect(content.variants).toHaveLength(5);
     } finally {
       await rm(storageRoot, { recursive: true, force: true });
     }
+  });
+
+  it('publishes an Instagram feed image through a media container', async () => {
+    const graphPost = vi.fn()
+      .mockResolvedValueOnce({ id: 'container-1' })
+      .mockResolvedValueOnce({ id: 'instagram-post-1' });
+    const meta = {
+      getActiveToken: vi.fn().mockResolvedValue({
+        token: 'meta-token',
+        pageId: 'page-1',
+        instagramAccountId: 'instagram-1',
+      }),
+      graphPost,
+    } as unknown as MetaSocialService;
+    database.state.items.push({
+      id: 'content-1',
+      tenantId: 'tenant-3',
+      imageUrl: 'https://api.example.test/image.png',
+      status: 'draft',
+    });
+    database.state.variants.push({
+      id: 'variant-1',
+      tenantId: 'tenant-3',
+      contentId: 'content-1',
+      placement: 'instagram_feed',
+      selected: true,
+      headline: 'Nuevo producto',
+      caption: 'Descubre el producto',
+      hashtags: ['#ReenWhats'],
+      mediaUrl: 'https://api.example.test/image.png',
+    });
+
+    const service = new ReenManagerService(meta);
+    const result = await service.publish('tenant-3', 'content-1', { placements: ['instagram_feed'] });
+
+    expect(graphPost).toHaveBeenNthCalledWith(1, 'instagram-1/media', 'meta-token', {
+      image_url: 'https://api.example.test/image.png',
+      caption: 'Nuevo producto\n\nDescubre el producto\n\n#ReenWhats',
+    });
+    expect(graphPost).toHaveBeenNthCalledWith(2, 'instagram-1/media_publish', 'meta-token', {
+      creation_id: 'container-1',
+    });
+    expect(result.results[0]).toMatchObject({ placement: 'instagram_feed', status: 'published' });
   });
 });

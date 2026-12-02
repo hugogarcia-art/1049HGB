@@ -138,11 +138,11 @@ export const socialGenerateSchema = z.object({
   imageMediaId: z.string().uuid().optional(),
   imageUrl: z.string().url().max(2000).optional(),
   title: z.string().trim().max(120).optional(),
-  placements: z.array(z.enum(['feed', 'story', 'reel', 'post', 'all'])).optional(),
+  placements: z.array(z.enum(['feed', 'post', 'instagram_feed', 'story', 'reel', 'all'])).optional(),
 });
 
 export const socialPublishSchema = z.object({
-  placements: z.array(z.enum(['feed', 'story', 'reel', 'post', 'all'])).optional(),
+  placements: z.array(z.enum(['feed', 'post', 'instagram_feed', 'story', 'reel', 'all'])).optional(),
   pageId: z.string().trim().max(120).optional(),
   instagramAccountId: z.string().trim().max(120).optional(),
 });
