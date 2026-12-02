@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Post, Query, Res, UseGuards } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, Patch, Post, Query, Res, UseGuards } from '@nestjs/common';
 import type { Response } from 'express';
 import { AuthGuard, CurrentUser, RolesGuard, requireTenant, type AuthUser } from '../auth/guards';
 import { MetaSocialService } from './meta-social.service';
@@ -11,6 +11,12 @@ export class SocialController {
   @Get('connection')
   connection(@CurrentUser() user: AuthUser) {
     return this.meta.getConnection(requireTenant(user));
+  }
+
+  @Patch('connection')
+  selectPage(@CurrentUser() user: AuthUser, @Body() body: { pageId?: string }) {
+    if (typeof body?.pageId !== 'string') throw new BadRequestException('pageId es requerido');
+    return this.meta.selectPage(requireTenant(user), body.pageId);
   }
 
   @Get('connect-url')

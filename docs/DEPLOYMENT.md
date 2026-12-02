@@ -19,6 +19,8 @@ Copiar `.env.example` (generar desde `.env`) y ajustar:
 - `META_APP_ID`, `META_APP_SECRET`, `META_SYSTEM_USER_TOKEN`
 - `META_WEBHOOK_VERIFY_TOKEN`
 - `META_EMBEDDED_SIGNUP_CONFIG_ID`
+- `AI_API_KEY` para copy e imágenes editadas en ReenManager
+- `AI_IMAGE_MODEL=gpt-image-1` (opcional)
 - `WEB_URL=https://tu-dominio.com`
 - `API_URL=https://api.tu-dominio.com`
 

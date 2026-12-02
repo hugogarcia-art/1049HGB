@@ -1,5 +1,5 @@
-import { createHash } from 'node:crypto';
-import { readFile } from 'node:fs/promises';
+import { createHash, randomUUID } from 'node:crypto';
+import { mkdir, readFile, unlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { BadRequestException, Injectable, Logger, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
 import { and, desc, eq } from 'drizzle-orm';
@@ -10,7 +10,7 @@ const PLACEMENTS = ['feed', 'story', 'reel', 'post'] as const;
 type Placement = typeof PLACEMENTS[number];
 
 type GenerateInput = { prompt: string; imageMediaId?: string; imageUrl?: string; title?: string; placements?: Array<Placement | 'all'> };
-type PublishInput = { placements?: Array<Placement | 'all'>; pageId?: string; instagramAccountId?: string };
+type PublishInput = { placements?: Array<Placement | 'all'> };
 
 function cleanText(value: unknown, max = 500) {
   if (typeof value !== 'string') return undefined;
@@ -106,22 +106,110 @@ export class ReenManagerService {
     }
   }
 
+  private async generateVisual(tenantId: string, actorId: string, source: NonNullable<Awaited<ReturnType<typeof this.resolveImage>>['media']>, prompt: string) {
+    const apiKey = (process.env.AI_API_KEY ?? process.env.OPENAI_API_KEY ?? '').trim();
+    if (!apiKey) {
+      throw new ServiceUnavailableException('Configura AI_API_KEY para generar imágenes promocionales.');
+    }
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(source.mimeType)) {
+      throw new BadRequestException('La generación visual admite imágenes JPEG, PNG o WebP.');
+    }
+    if (source.sizeBytes > 50 * 1024 * 1024) {
+      throw new BadRequestException('La imagen de referencia debe pesar 50 MB o menos.');
+    }
+
+    const sourceBuffer = await readFile(path.join(this.storageRoot(), source.storageKey));
+    const form = new FormData();
+    form.append('model', process.env.AI_IMAGE_MODEL?.trim() || 'gpt-image-1');
+    form.append(
+      'prompt',
+      `Edita la fotografía del producto siguiendo estas instrucciones, como un editor creativo. Conserva el producto real y sus detalles reconocibles; modifica el fondo, iluminación y composición según lo pedido. No inventes características ni añadas texto legible dentro de la imagen. Instrucciones: ${prompt}`,
+    );
+    form.append('size', '1024x1024');
+    form.append('quality', 'medium');
+    form.append('image', new Blob([new Uint8Array(sourceBuffer)], { type: source.mimeType }), source.filename);
+
+    let response: Response;
+    try {
+      response = await fetch('https://api.openai.com/v1/images/edits', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${apiKey}` },
+        body: form,
+        signal: AbortSignal.timeout(90_000),
+      });
+    } catch (error) {
+      this.logger.warn(`Image provider request failed: ${(error as Error).message}`);
+      throw new ServiceUnavailableException('No se pudo conectar con el proveedor de imágenes. Inténtalo de nuevo.');
+    }
+    const result: any = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      throw new ServiceUnavailableException(result?.error?.message ?? `El proveedor de imágenes respondió ${response.status}.`);
+    }
+    const imageBase64 = result?.data?.[0]?.b64_json;
+    if (typeof imageBase64 !== 'string' || !imageBase64) {
+      throw new ServiceUnavailableException('El proveedor de imágenes no devolvió una imagen generada.');
+    }
+
+    const generatedBuffer = Buffer.from(imageBase64, 'base64');
+    const filename = `reenmanager-${randomUUID()}.png`;
+    const tenantDirectory = path.join(this.storageRoot(), tenantId);
+    const absolutePath = path.join(tenantDirectory, filename);
+    const storageKey = path.join(tenantId, filename).replace(/\\/g, '/');
+    await mkdir(tenantDirectory, { recursive: true });
+    await writeFile(absolutePath, generatedBuffer);
+
+    try {
+      const [generatedMedia] = await withTenant(tenantId, (tx) =>
+        tx.insert(mediaFiles).values({
+          tenantId,
+          filename,
+          mimeType: 'image/png',
+          sizeBytes: generatedBuffer.byteLength,
+          kind: 'image',
+          storageKey,
+          uploadedBy: actorId,
+        }).returning(),
+      );
+      return generatedMedia;
+    } catch (error) {
+      try {
+        await unlink(absolutePath);
+      } catch (cleanupError) {
+        this.logger.error(`No se pudo limpiar imagen generada sin registro: ${(cleanupError as Error).message}`);
+      }
+      throw error;
+    }
+  }
+
   async generate(tenantId: string, actorId: string, input: GenerateInput) {
     const prompt = cleanText(input.prompt, 4000);
     if (!prompt) throw new BadRequestException('prompt es requerido');
     const image = await this.resolveImage(tenantId, input.imageMediaId, input.imageUrl);
-    const ai = await this.generateWithAi(prompt, image.imageUrl);
+    const generatedVisual = image.media ? await this.generateVisual(tenantId, actorId, image.media, prompt) : null;
+    const finalImage = generatedVisual
+      ? await this.resolveImage(tenantId, generatedVisual.id)
+      : image;
+    const ai = await this.generateWithAi(prompt, finalImage.imageUrl);
     const placements = normalizePlacements(input.placements);
-    return withTenant(tenantId, async (tx) => {
+    const itemId = await withTenant(tenantId, async (tx) => {
       const [item] = await tx.insert(socialContentItems).values({
-        tenantId, sourceType: image.imageMediaId ? 'image_prompt' : 'prompt', prompt, imageMediaId: image.imageMediaId, imageUrl: image.imageUrl,
-        title: input.title ? cleanText(input.title, 120) : ai.title, status: 'draft', generatedByAi: ai.generatedByAi, createdBy: actorId, metadata: { placements },
+        tenantId,
+        sourceType: finalImage.imageMediaId ? 'image_prompt' : 'prompt',
+        prompt,
+        imageMediaId: finalImage.imageMediaId,
+        imageUrl: finalImage.imageUrl,
+        title: input.title ? cleanText(input.title, 120) : ai.title,
+        status: 'draft',
+        generatedByAi: ai.generatedByAi,
+        createdBy: actorId,
+        metadata: { placements, sourceImageMediaId: image.imageMediaId, imageGeneratedByAi: Boolean(generatedVisual) },
       }).returning();
       for (const v of ai.variants) {
         await tx.insert(socialContentVariants).values({ tenantId, contentId: item.id, ...v, selected: placements.includes(v.placement as Placement) });
       }
-      return this.get(tenantId, item.id);
+      return item.id;
     });
+    return this.get(tenantId, itemId);
   }
 
   async list(tenantId: string) {
@@ -142,7 +230,7 @@ export class ReenManagerService {
 
   async update(tenantId: string, id: string, input: any) {
     const current = await this.get(tenantId, id);
-    return withTenant(tenantId, async (tx) => {
+    await withTenant(tenantId, async (tx) => {
       await tx.update(socialContentItems).set({ title: cleanText(input.title, 120) ?? current.title, status: cleanText(input.status, 40) ?? current.status, updatedAt: new Date() }).where(eq(socialContentItems.id, id));
       for (const v of input.variants ?? []) {
         if (v.id) {
@@ -156,13 +244,13 @@ export class ReenManagerService {
           }).where(and(eq(socialContentVariants.id, v.id), eq(socialContentVariants.contentId, id), eq(socialContentVariants.tenantId, tenantId)));
         }
       }
-      return this.get(tenantId, id);
     });
+    return this.get(tenantId, id);
   }
 
-  private async publishToFacebook(tenantId: string, item: any, variant: any, input: PublishInput) {
+  private async publishToFacebook(tenantId: string, item: any, variant: any) {
     const { token, pageId } = await this.meta.getActiveToken(tenantId);
-    const targetPageId = input.pageId ?? pageId;
+    const targetPageId = pageId;
     if (!targetPageId) throw new ServiceUnavailableException('Falta PAGE_ID para publicar. Conecta Facebook o configura META_PAGE_ID.');
     const imageUrl = variant.mediaUrl ?? item.imageUrl;
     if (!imageUrl) throw new BadRequestException('La variante no tiene imagen');
@@ -186,7 +274,7 @@ export class ReenManagerService {
     const results: any[] = [];
     for (const variant of selected) {
       try {
-        const response = await this.publishToFacebook(tenantId, item, variant, input);
+        const response = await this.publishToFacebook(tenantId, item, variant);
         await withTenant(tenantId, (tx) => tx.update(socialContentVariants).set({ status: 'published', publishResult: response, error: null, publishedAt: new Date(), updatedAt: new Date() }).where(eq(socialContentVariants.id, variant.id)));
         results.push({ variantId: variant.id, placement: variant.placement, status: 'published', response });
       } catch (error) {

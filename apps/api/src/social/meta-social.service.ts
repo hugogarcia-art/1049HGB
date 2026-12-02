@@ -79,6 +79,38 @@ export class MetaSocialService {
     });
   }
 
+  async selectPage(tenantId: string, pageId: string) {
+    const selectedId = pageId.trim();
+    if (!selectedId) throw new BadRequestException('Selecciona una página de Facebook');
+
+    return withTenant(tenantId, async (tx) => {
+      const [connection] = await tx
+        .select()
+        .from(socialConnections)
+        .where(and(eq(socialConnections.tenantId, tenantId), eq(socialConnections.provider, 'meta')))
+        .limit(1);
+      if (!connection || connection.status !== 'connected') {
+        throw new BadRequestException('Conecta primero una cuenta de Facebook');
+      }
+
+      const pages = Array.isArray(connection.pages) ? connection.pages as Array<{ id?: string }> : [];
+      if (!pages.some((page) => String(page.id ?? '') === selectedId)) {
+        throw new BadRequestException('La página seleccionada no está disponible en esta conexión');
+      }
+
+      const [updated] = await tx
+        .update(socialConnections)
+        .set({ selectedPageId: selectedId, updatedAt: new Date() })
+        .where(eq(socialConnections.id, connection.id))
+        .returning();
+      return {
+        ...updated,
+        accessTokenEncrypted: undefined,
+        hasToken: Boolean(updated.accessTokenEncrypted),
+      };
+    });
+  }
+
   async upsertConnection(tenantId: string, patch: Record<string, unknown>) {
     return withTenant(tenantId, async (tx) => {
       const [existing] = await tx.select().from(socialConnections).where(and(eq(socialConnections.tenantId, tenantId), eq(socialConnections.provider, 'meta'))).limit(1);

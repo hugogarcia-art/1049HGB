@@ -1,0 +1,181 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import type { MetaSocialService } from '../social/meta-social.service';
+
+const database = vi.hoisted(() => {
+  const mediaTable = {
+    tableName: 'media',
+    id: { tableName: 'media', name: 'id' },
+    tenantId: { tableName: 'media', name: 'tenantId' },
+  };
+  const itemsTable = {
+    tableName: 'items',
+    id: { tableName: 'items', name: 'id' },
+    tenantId: { tableName: 'items', name: 'tenantId' },
+  };
+  const variantsTable = {
+    tableName: 'variants',
+    id: { tableName: 'variants', name: 'id' },
+    tenantId: { tableName: 'variants', name: 'tenantId' },
+    contentId: { tableName: 'variants', name: 'contentId' },
+    placement: { tableName: 'variants', name: 'placement' },
+  };
+  const state: {
+    media: Array<Record<string, unknown>>;
+    items: Array<Record<string, unknown>>;
+    variants: Array<Record<string, unknown>>;
+  } = {
+    media: [],
+    items: [],
+    variants: [],
+  };
+  let nextId = 0;
+
+  function tableRows(table: typeof mediaTable | typeof itemsTable | typeof variantsTable) {
+    if (table.tableName === 'media') return state.media;
+    return table.tableName === 'items' ? state.items : state.variants;
+  }
+
+  async function withTenant<T>(_tenantId: string, work: (tx: any) => Promise<T>): Promise<T> {
+    const staged: Array<{ table: typeof mediaTable | typeof itemsTable | typeof variantsTable; row: Record<string, unknown> }> = [];
+    const tx = {
+      select: () => ({
+        from: (table: typeof mediaTable | typeof itemsTable | typeof variantsTable) => ({
+          where: (conditions: Array<{ column: { name: string }; value: unknown }>) => {
+            const rows = tableRows(table).filter((row) =>
+              conditions.every(({ column, value }) => row[column.name] === value),
+            );
+            return {
+              limit: async () => rows.slice(0, 1),
+              orderBy: async () => rows,
+            };
+          },
+        }),
+      }),
+      insert: (table: typeof mediaTable | typeof itemsTable | typeof variantsTable) => ({
+        values: (values: Record<string, unknown>) => {
+          const row = { ...values, id: `row-${++nextId}` };
+          const stage = () => {
+            if (!staged.some((entry) => entry.row === row)) staged.push({ table, row });
+          };
+          return {
+            returning: async () => {
+              stage();
+              return [row];
+            },
+            then: (resolve: (value: undefined) => unknown, reject: (error: unknown) => unknown) =>
+              Promise.resolve().then(() => {
+                stage();
+                return undefined;
+              }).then(resolve, reject),
+          };
+        },
+      }),
+    };
+
+    const result = await work(tx);
+    for (const entry of staged) tableRows(entry.table).push(entry.row);
+    return result;
+  }
+
+  return {
+    mediaTable,
+    itemsTable,
+    variantsTable,
+    state,
+    withTenant,
+    reset() {
+      state.media.length = 0;
+      state.items.length = 0;
+      state.variants.length = 0;
+      nextId = 0;
+    },
+  };
+});
+
+vi.mock('@sr/database', () => ({
+  mediaFiles: database.mediaTable,
+  socialContentItems: database.itemsTable,
+  socialContentVariants: database.variantsTable,
+  withTenant: database.withTenant,
+}));
+
+vi.mock('drizzle-orm', () => ({
+  and: (...conditions: Array<{ column: { name: string }; value: unknown }>) => conditions,
+  desc: (value: unknown) => value,
+  eq: (column: { tableName: string; name: string }, value: unknown) => ({ column, value }),
+}));
+
+import { ReenManagerService } from './reenmanager.service';
+
+afterEach(() => {
+  database.reset();
+  vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
+});
+
+describe('ReenManagerService', () => {
+  it('returns generated content only after its transaction commits', async () => {
+    vi.stubEnv('AI_API_KEY', '');
+    vi.stubEnv('OPENAI_API_KEY', '');
+    const service = new ReenManagerService({} as MetaSocialService);
+
+    const content = await service.generate('tenant-1', 'user-1', {
+      prompt: 'Preparar publicación de un producto de prueba',
+      imageUrl: 'https://cdn.example.test/product.jpg',
+      placements: ['feed'],
+    });
+
+    expect(content.id).toBe('row-1');
+    expect(content.variants).toHaveLength(4);
+    expect(content.variants.find((variant) => variant.placement === 'feed')?.selected).toBe(true);
+  });
+
+  it('creates and stores an edited product image before generating its content previews', async () => {
+    const storageRoot = await mkdtemp(path.join(os.tmpdir(), 'reenmanager-test-'));
+    vi.stubEnv('STORAGE_LOCAL_DIR', storageRoot);
+    vi.stubEnv('API_URL', 'https://api.example.test');
+    vi.stubEnv('AI_API_KEY', 'test-image-key');
+    const sourcePath = path.join(storageRoot, 'tenant-2', 'source.jpg');
+    await mkdir(path.dirname(sourcePath), { recursive: true });
+    await writeFile(sourcePath, Buffer.from('source-image'));
+    database.state.media.push({
+      id: 'source-1',
+      tenantId: 'tenant-2',
+      filename: 'source.jpg',
+      mimeType: 'image/jpeg',
+      sizeBytes: 12,
+      storageKey: 'tenant-2/source.jpg',
+    });
+
+    const fetchMock = vi.fn(async (input: string | URL) => {
+      const url = String(input);
+      if (url.includes('/v1/images/edits')) {
+        return new Response(JSON.stringify({ data: [{ b64_json: Buffer.from('edited-image').toString('base64') }] }), { status: 200 });
+      }
+      return new Response(
+        JSON.stringify({ choices: [{ message: { content: JSON.stringify({ title: 'Imagen promocional', variants: [] }) } }] }),
+        { status: 200 },
+      );
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    try {
+      const service = new ReenManagerService({} as MetaSocialService);
+      const content = await service.generate('tenant-2', 'user-2', {
+        prompt: 'Editar la foto con un fondo de tienda moderno',
+        imageMediaId: 'source-1',
+        placements: ['feed'],
+      });
+
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      expect(content.metadata).toMatchObject({ imageGeneratedByAi: true, sourceImageMediaId: 'source-1' });
+      expect(content.imageUrl).toContain('/api/reenads/public/media/tenant-2/row-1');
+      expect(content.variants).toHaveLength(4);
+    } finally {
+      await rm(storageRoot, { recursive: true, force: true });
+    }
+  });
+});
