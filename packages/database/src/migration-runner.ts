@@ -16,6 +16,21 @@ export async function executeMigrationStatement(
   statement: string,
   migrationId: string,
 ): Promise<void> {
+  let executable = statement;
+  executable = executable.replace(
+    /^(CREATE\s+(?:UNIQUE\s+)?)TABLE\s+(?!IF\s+NOT\s+EXISTS\b)/i,
+    '$1TABLE IF NOT EXISTS ',
+  );
+  executable = executable.replace(
+    /^(CREATE\s+(?:UNIQUE\s+)?)INDEX\s+(?!IF\s+NOT\s+EXISTS\b)/i,
+    '$1INDEX IF NOT EXISTS ',
+  );
+
+  if (executable !== statement) {
+    await execute(executable);
+    return;
+  }
+
   if (!DUPLICATE_PRONE_DDL.test(statement)) {
     await execute(statement);
     return;

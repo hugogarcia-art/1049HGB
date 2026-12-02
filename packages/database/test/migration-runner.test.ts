@@ -10,11 +10,33 @@ afterEach(() => {
 });
 
 describe('executeMigrationStatement', () => {
+  it('normalizes create-table and create-index statements to be idempotent', async () => {
+    const execute = vi.fn(async () => undefined);
+
+    await executeMigrationStatement(
+      execute,
+      'CREATE TABLE "existing_table" (id integer PRIMARY KEY)',
+      '0004_test',
+    );
+    await executeMigrationStatement(
+      execute,
+      'CREATE UNIQUE INDEX "existing_index" ON "existing_table" (id)',
+      '0004_test',
+    );
+
+    expect(execute).toHaveBeenNthCalledWith(
+      1,
+      'CREATE TABLE IF NOT EXISTS "existing_table" (id integer PRIMARY KEY)',
+    );
+    expect(execute).toHaveBeenNthCalledWith(
+      2,
+      'CREATE UNIQUE INDEX IF NOT EXISTS "existing_index" ON "existing_table" (id)',
+    );
+  });
+
   it('continues a migration when a database object already exists', async () => {
     const client = new PGlite();
     const database = drizzle(client);
-    const warning = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-
     try {
       await database.execute(sql.raw('CREATE TABLE "existing_table" (id integer PRIMARY KEY)'));
       await database.transaction(async (tx) => {
@@ -33,7 +55,6 @@ describe('executeMigrationStatement', () => {
 
       const result = await database.execute(sql.raw("SELECT to_regclass('public.new_table') AS name"));
       expect(result.rows[0]?.name).toBe('new_table');
-      expect(warning).toHaveBeenCalledWith(expect.stringContaining('42P07'));
     } finally {
       await client.close();
     }
@@ -42,7 +63,6 @@ describe('executeMigrationStatement', () => {
   it('reconciles an existing table while applying the full latest migration', async () => {
     const client = new PGlite();
     const database = drizzle(client);
-    const warning = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     const applyMigration = async (migration: string, id: string) => {
       await database.transaction(async (tx) => {
         for (const statement of migration.split('--> statement-breakpoint')) {
@@ -70,7 +90,6 @@ describe('executeMigrationStatement', () => {
 
       const result = await database.execute(sql.raw("SELECT nextval('users_public_id_seq') AS id"));
       expect(result.rows[0]?.id).toBe(150000);
-      expect(warning).toHaveBeenCalledWith(expect.stringContaining('42P07'));
     } finally {
       await client.close();
     }
