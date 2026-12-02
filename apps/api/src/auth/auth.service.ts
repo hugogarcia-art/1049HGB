@@ -108,7 +108,17 @@ export class AuthService {
   }
 
   async login(input: unknown) {
-    return this.authenticate(input);
+    try {
+      return await this.authenticate(input);
+    } catch (error) {
+      const cause = error && typeof error === 'object' && 'cause' in error
+        ? String((error as { cause?: unknown }).cause instanceof Error
+          ? (error as { cause: Error }).cause.message
+          : (error as { cause?: unknown }).cause)
+        : '';
+      if (cause) throw new ConflictException(cause);
+      throw error;
+    }
   }
 
   async adminLogin(input: unknown) {
