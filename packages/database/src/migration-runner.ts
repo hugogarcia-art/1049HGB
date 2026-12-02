@@ -25,7 +25,20 @@ export async function executeMigrationStatement(
     /^(CREATE\s+(?:UNIQUE\s+)?)INDEX\s+(?!IF\s+NOT\s+EXISTS\b)/i,
     '$1INDEX IF NOT EXISTS ',
   );
-
+  const constraintMatch = executable.match(
+    /^ALTER\s+TABLE\s+("[^"]+"|\w+)\s+ADD\s+CONSTRAINT\s+("[^"]+"|\w+)([\s\S]*)$/i,
+  );
+  if (constraintMatch) {
+    const table = constraintMatch[1];
+    const constraint = constraintMatch[2];
+    const constraintName = constraint.replace(/^"|"$/g, '').replace(/'/g, "''");
+    const constraintDefinition = constraintMatch[3].trim().replace(/;+$/, '');
+    executable = `DO $$ BEGIN
+      IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = '${constraintName}') THEN
+        ALTER TABLE ${table} ADD CONSTRAINT ${constraint} ${constraintDefinition};
+      END IF;
+    END $$;`;
+  }
   if (executable !== statement) {
     await execute(executable);
     return;

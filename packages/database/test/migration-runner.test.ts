@@ -34,6 +34,21 @@ describe('executeMigrationStatement', () => {
     );
   });
 
+  it('normalizes foreign-key constraints to be idempotent', async () => {
+    const execute = vi.fn(async () => undefined);
+
+    await executeMigrationStatement(
+      execute,
+      'ALTER TABLE "ad_campaign_variants" ADD CONSTRAINT "ad_campaign_variants_tenant_id_tenants_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "tenants"("id")',
+      '0004_test',
+    );
+
+    expect(execute).toHaveBeenCalledTimes(1);
+    expect(execute.mock.calls[0]?.[0]).toContain(
+      "IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'ad_campaign_variants_tenant_id_tenants_id_fk')",
+    );
+  });
+
   it('continues a migration when a database object already exists', async () => {
     const client = new PGlite();
     const database = drizzle(client);
@@ -102,7 +117,7 @@ describe('executeMigrationStatement', () => {
     });
 
     await expect(
-      executeMigrationStatement(execute, 'ALTER TABLE "users" ADD CONSTRAINT "fk" FOREIGN KEY (id) REFERENCES roles(id)', '0004_test'),
+      executeMigrationStatement(execute, 'ALTER TABLE "users" ADD COLUMN "missing" text', '0004_test'),
     ).rejects.toBe(error);
     expect(execute).toHaveBeenCalledWith('ROLLBACK TO SAVEPOINT migration_statement');
     expect(execute).toHaveBeenCalledWith('RELEASE SAVEPOINT migration_statement');
