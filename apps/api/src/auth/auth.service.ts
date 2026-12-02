@@ -72,10 +72,36 @@ export class AuthService {
         const [row] = await tx.select().from(users).where(eq(users.publicId, Number(identifier))).limit(1);
         user = row;
       } else if (identifier.includes('@')) {
-        const [row] = await tx.select().from(users).where(eq(users.email, identifier.toLowerCase())).limit(1);
+        const [row] = await tx
+          .select({
+            id: users.id,
+            tenantId: users.tenantId,
+            email: users.email,
+            username: users.username,
+            fullName: users.fullName,
+            passwordHash: users.passwordHash,
+            isSuperAdmin: users.isSuperAdmin,
+            status: users.status,
+          })
+          .from(users)
+          .where(eq(users.email, identifier.toLowerCase()))
+          .limit(1);
         user = row;
       } else {
-        const [row] = await tx.select().from(users).where(eq(users.username, identifier)).limit(1);
+        const [row] = await tx
+          .select({
+            id: users.id,
+            tenantId: users.tenantId,
+            email: users.email,
+            username: users.username,
+            fullName: users.fullName,
+            passwordHash: users.passwordHash,
+            isSuperAdmin: users.isSuperAdmin,
+            status: users.status,
+          })
+          .from(users)
+          .where(eq(users.username, identifier))
+          .limit(1);
         user = row;
       }
       if (!user || user.status !== 'active') throw new UnauthorizedException('Credenciales inválidas');
@@ -108,19 +134,7 @@ export class AuthService {
   }
 
   async login(input: unknown) {
-    try {
-      return await this.authenticate(input);
-    } catch (error) {
-      if (error instanceof ConflictException || error instanceof UnauthorizedException) throw error;
-      const cause = error && typeof error === 'object' && 'cause' in error
-        ? String((error as { cause?: unknown }).cause instanceof Error
-          ? (error as { cause: Error }).cause.message
-          : (error as { cause?: unknown }).cause)
-        : '';
-      const message = cause || (error instanceof Error ? error.message : 'Error desconocido de autenticación');
-      if (message) throw new ConflictException(message);
-      throw error;
-    }
+    return this.authenticate(input);
   }
 
   async adminLogin(input: unknown) {
