@@ -231,8 +231,8 @@ CREATE TABLE "whatsapp_bulk_sends" (
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );
 --> statement-breakpoint
-ALTER TABLE "users" ADD COLUMN "public_id" serial NOT NULL;--> statement-breakpoint
-ALTER TABLE "users" ADD COLUMN "username" text;--> statement-breakpoint
+ALTER TABLE "users" ADD COLUMN IF NOT EXISTS "public_id" serial NOT NULL;--> statement-breakpoint
+ALTER TABLE "users" ADD COLUMN IF NOT EXISTS "username" text;--> statement-breakpoint
 CREATE SEQUENCE IF NOT EXISTS users_public_id_seq;--> statement-breakpoint
 ALTER TABLE "users" ALTER COLUMN "public_id" SET DEFAULT nextval('users_public_id_seq');--> statement-breakpoint
 ALTER SEQUENCE users_public_id_seq OWNED BY users.public_id;--> statement-breakpoint
