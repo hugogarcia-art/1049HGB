@@ -40,6 +40,17 @@ export class MetaSocialService {
     return decrypted.toString('utf8');
   }
 
+  private sanitizeConnection<T extends { accessTokenEncrypted?: string | null; metadata?: Record<string, unknown> | null }>(connection: T) {
+    const metadata = { ...(connection.metadata ?? {}) };
+    delete metadata.pageAccessTokensEncrypted;
+    return {
+      ...connection,
+      accessTokenEncrypted: undefined,
+      hasToken: Boolean(connection.accessTokenEncrypted),
+      metadata,
+    };
+  }
+
   config(): MetaConfig {
     return {
       appId: (process.env.META_APP_ID ?? '').trim(),
@@ -71,9 +82,7 @@ export class MetaSocialService {
       const [row] = await tx.select().from(socialConnections).where(and(eq(socialConnections.tenantId, tenantId), eq(socialConnections.provider, 'meta'))).limit(1);
       if (!row) return { provider: 'meta', status: 'disconnected', configured: false, missing: this.missingPublishConfig() };
       return {
-        ...row,
-        accessTokenEncrypted: undefined,
-        hasToken: Boolean(row.accessTokenEncrypted),
+        ...this.sanitizeConnection(row),
         missing: this.missingPublishConfig(row),
       };
     });
@@ -103,11 +112,7 @@ export class MetaSocialService {
         .set({ selectedPageId: selectedId, updatedAt: new Date() })
         .where(eq(socialConnections.id, connection.id))
         .returning();
-      return {
-        ...updated,
-        accessTokenEncrypted: undefined,
-        hasToken: Boolean(updated.accessTokenEncrypted),
-      };
+      return this.sanitizeConnection(updated);
     });
   }
 
@@ -136,10 +141,10 @@ export class MetaSocialService {
       };
       if (existing) {
         const [row] = await tx.update(socialConnections).set(values).where(eq(socialConnections.id, existing.id)).returning();
-        return { ...row, accessTokenEncrypted: undefined, hasToken: Boolean(row.accessTokenEncrypted) };
+        return this.sanitizeConnection(row);
       }
       const [row] = await tx.insert(socialConnections).values(values).returning();
-      return { ...row, accessTokenEncrypted: undefined, hasToken: Boolean(row.accessTokenEncrypted) };
+      return this.sanitizeConnection(row);
     });
   }
 
@@ -160,8 +165,29 @@ export class MetaSocialService {
       pageId,
       adAccountId: (conn?.selectedAdAccountId ?? cfg.adAccountId).replace(/^act_/, ''),
       instagramAccountId: instagramAccountId ?? (conn?.selectedPageId ? undefined : conn?.selectedInstagramAccountId ?? cfg.instagramAccountId),
-      connection: conn ? { ...conn, accessTokenEncrypted: undefined, hasToken: Boolean(conn.accessTokenEncrypted) } : null,
+      connection: conn ? this.sanitizeConnection(conn) : null,
     };
+  }
+
+  async getPageAccessToken(tenantId: string, pageId: string) {
+    const conn = await withTenant(tenantId, async (tx) => {
+      const [row] = await tx
+        .select()
+        .from(socialConnections)
+        .where(and(eq(socialConnections.tenantId, tenantId), eq(socialConnections.provider, 'meta')))
+        .limit(1);
+      return row;
+    });
+    const metadata = (conn?.metadata ?? {}) as Record<string, unknown>;
+    const pageTokens = Array.isArray(metadata.pageAccessTokensEncrypted)
+      ? metadata.pageAccessTokensEncrypted as Array<{ pageId?: string; token?: string }>
+      : [];
+    const encryptedPageToken = pageTokens.find((item) => item.pageId === pageId)?.token;
+    const pageToken = this.decryptToken(encryptedPageToken);
+    if (pageToken) return pageToken;
+    const userToken = this.decryptToken(conn?.accessTokenEncrypted) || this.config().token;
+    if (!userToken) throw new ServiceUnavailableException('No hay un token válido para publicar en la página seleccionada');
+    return userToken;
   }
 
   async exchangeCodeForConnection(tenantId: string, code: string, redirectUri?: string) {
@@ -220,7 +246,13 @@ export class MetaSocialService {
       selectedPageId: pageData[0]?.id ?? cfg.pageId,
       selectedAdAccountId: adAccountData[0]?.accountId ?? cfg.adAccountId,
       selectedInstagramAccountId: igAccounts[0]?.id ?? cfg.instagramAccountId,
-      metadata: { connectedBy: 'oauth_code' },
+      metadata: {
+        connectedBy: 'oauth_code',
+        pageAccessTokensEncrypted: pageData.filter((page: any) => page.accessToken).map((page: any) => ({
+          pageId: page.id,
+          token: this.encryptToken(String(page.accessToken)),
+        })),
+      },
     });
   }
 

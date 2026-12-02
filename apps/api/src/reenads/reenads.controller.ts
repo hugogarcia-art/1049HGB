@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Patch, Post, Put, UseGuards } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, Param, Patch, Post, Put, Query, UseGuards } from '@nestjs/common';
 import { reenAdsGenerateSchema, reenAdsUpdateSchema } from '@sr/shared';
 import { AuthGuard, CurrentUser, RolesGuard, requireTenant, type AuthUser } from '../auth/guards';
 import { ReenAdsService } from './reenads.service';
@@ -21,6 +21,12 @@ export class ReenAdsController {
   @Get('campaigns')
   list(@CurrentUser() user: AuthUser) {
     return this.reenads.listCampaigns(requireTenant(user));
+  }
+
+  @Get('locations')
+  searchLocations(@CurrentUser() user: AuthUser, @Query('q') query?: string) {
+    if (!query || query.trim().length < 2) throw new BadRequestException('Escribe al menos 2 caracteres para buscar ubicaciones');
+    return this.reenads.searchLocations(requireTenant(user), query.trim());
   }
 
   @Get('campaigns/:id')
@@ -47,7 +53,7 @@ export class ReenAdsController {
   publish(
     @CurrentUser() user: AuthUser,
     @Param('id') id: string,
-    @Body() body: { adAccountId?: string; pageId?: string; publishToMeta?: boolean; strategyId?: string; variantId?: string },
+    @Body() body: { adAccountId?: string; pageId?: string; publishToMeta?: boolean; publishToPage?: boolean; strategyId?: string; variantId?: string },
   ) {
     return this.reenads.publishCampaign(requireTenant(user), id, body ?? {});
   }
