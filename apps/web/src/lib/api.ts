@@ -2,7 +2,9 @@
  * Cliente HTTP de la web. Todas las peticiones van al mismo backend con
  * credenciales (cookie httpOnly). Nunca se guarda un token en el navegador.
  */
-const BASE = process.env.NEXT_PUBLIC_API_URL ?? '';
+// En producción todas las llamadas pasan por el proxy mismo-origen de Next.
+// Evita que la cookie HttpOnly quede ligada únicamente al dominio de la API.
+const BASE = '';
 
 export class ApiError extends Error {
   constructor(
