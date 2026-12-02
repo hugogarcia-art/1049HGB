@@ -20,7 +20,7 @@ Copiar `.env.example` (generar desde `.env`) y ajustar:
 - `META_WEBHOOK_VERIFY_TOKEN`
 - `META_EMBEDDED_SIGNUP_CONFIG_ID`
 - `AI_API_KEY` para copy e imágenes editadas en ReenManager
-- `AI_IMAGE_MODEL=gpt-image-1` (opcional)
+- `AI_IMAGE_MODEL=gpt-image-2.6-flare` (opcional; modelo rápido predeterminado)
 - `WEB_URL=https://tu-dominio.com`
 - `API_URL=https://api.tu-dominio.com`
 

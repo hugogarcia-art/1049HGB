@@ -120,7 +120,11 @@ export class ReenManagerService {
 
     const sourceBuffer = await readFile(path.join(this.storageRoot(), source.storageKey));
     const form = new FormData();
-    form.append('model', process.env.AI_IMAGE_MODEL?.trim() || 'gpt-image-1');
+    const configuredModel = process.env.AI_IMAGE_MODEL?.trim();
+    const imageModel = configuredModel && configuredModel.toLowerCase() !== 'gpt-image-1'
+      ? configuredModel
+      : 'gpt-image-2.6-flare';
+    form.append('model', imageModel);
     form.append(
       'prompt',
       `Edita la fotografía del producto siguiendo estas instrucciones, como un editor creativo. Conserva el producto real y sus detalles reconocibles; modifica el fondo, iluminación y composición según lo pedido. No inventes características ni añadas texto legible dentro de la imagen. Instrucciones: ${prompt}`,

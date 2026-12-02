@@ -149,6 +149,7 @@ describe('ReenManagerService', () => {
     vi.stubEnv('STORAGE_LOCAL_DIR', storageRoot);
     vi.stubEnv('API_URL', 'https://api.example.test');
     vi.stubEnv('AI_API_KEY', 'test-image-key');
+    vi.stubEnv('AI_IMAGE_MODEL', 'gpt-image-1');
     const sourcePath = path.join(storageRoot, 'tenant-2', 'source.jpg');
     await mkdir(path.dirname(sourcePath), { recursive: true });
     await writeFile(sourcePath, Buffer.from('source-image'));
@@ -161,9 +162,11 @@ describe('ReenManagerService', () => {
       storageKey: 'tenant-2/source.jpg',
     });
 
-    const fetchMock = vi.fn(async (input: string | URL) => {
+    let requestedImageModel = '';
+    const fetchMock = vi.fn(async (input: string | URL, init?: RequestInit) => {
       const url = String(input);
       if (url.includes('/v1/images/edits')) {
+        if (init?.body instanceof FormData) requestedImageModel = String(init.body.get('model') ?? '');
         return new Response(JSON.stringify({ data: [{ b64_json: Buffer.from('edited-image').toString('base64') }] }), { status: 200 });
       }
       return new Response(
@@ -182,6 +185,7 @@ describe('ReenManagerService', () => {
       });
 
       expect(fetchMock).toHaveBeenCalledTimes(2);
+      expect(requestedImageModel).toBe('gpt-image-2.6-flare');
       expect(content.metadata).toMatchObject({ imageGeneratedByAi: true, sourceImageMediaId: 'source-1' });
       expect(content.imageUrl).toContain('/api/reenads/public/media/tenant-2/row-1');
       expect(content.variants).toHaveLength(5);
