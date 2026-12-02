@@ -100,6 +100,34 @@ const RLS_POLICY_SQL = (table: string): string[] => [
     );`,
 ];
 
+async function isLatestMigrationSchemaComplete(): Promise<boolean> {
+  const result: any = await db.execute(sql.raw(`
+    SELECT
+      to_regclass('public.ad_campaign_variants') IS NOT NULL
+      AND to_regclass('public.ad_campaigns') IS NOT NULL
+      AND to_regclass('public.ad_pixel_configs') IS NOT NULL
+      AND to_regclass('public.ad_publications') IS NOT NULL
+      AND to_regclass('public.ad_strategy_adsets') IS NOT NULL
+      AND to_regclass('public.ad_variant_copies') IS NOT NULL
+      AND to_regclass('public.social_connections') IS NOT NULL
+      AND to_regclass('public.social_content_items') IS NOT NULL
+      AND to_regclass('public.social_content_variants') IS NOT NULL
+      AND to_regclass('public.whatsapp_bulk_recipients') IS NOT NULL
+      AND to_regclass('public.whatsapp_bulk_sends') IS NOT NULL
+      AND to_regclass('public.users_public_id_seq') IS NOT NULL
+      AND EXISTS (
+        SELECT 1 FROM information_schema.columns
+        WHERE table_schema = 'public' AND table_name = 'users' AND column_name = 'public_id'
+      )
+      AND EXISTS (
+        SELECT 1 FROM information_schema.columns
+        WHERE table_schema = 'public' AND table_name = 'users' AND column_name = 'username'
+      ) AS complete
+  `));
+  const rows = Array.isArray(result) ? result : result?.rows ?? [];
+  return rows[0]?.complete === true;
+}
+
 let migratePromise: Promise<void> | null = null;
 
 export function migrate(): Promise<void> {
@@ -118,34 +146,8 @@ export function migrate(): Promise<void> {
       for (let index = 0; index < migrations.length; index++) {
         const migration = migrations[index];
         const id = `${String(index).padStart(4, '0')}_${createHash('sha256').update(migration).digest('hex').slice(0, 12)}`;
-        if (appliedIds.has(id)) continue;
-        if (index === migrations.length - 1) {
-          const reconciliation = await db.execute(sql.raw(`
-            SELECT
-              to_regclass('public.ad_campaign_variants') IS NOT NULL AS ad_campaign_variants_exists,
-              to_regclass('public.social_connections') IS NOT NULL AS social_connections_exists,
-              EXISTS (
-                SELECT 1 FROM information_schema.columns
-                WHERE table_schema = 'public' AND table_name = 'users' AND column_name = 'public_id'
-              ) AS public_id_exists,
-              EXISTS (
-                SELECT 1 FROM information_schema.columns
-                WHERE table_schema = 'public' AND table_name = 'users' AND column_name = 'username'
-              ) AS username_exists
-          `));
-          const reconciliationRows = Array.isArray(reconciliation) ? reconciliation : reconciliation?.rows ?? [];
-          const reconciled = reconciliationRows[0];
-          if (
-            reconciled?.ad_campaign_variants_exists &&
-            reconciled?.social_connections_exists &&
-            reconciled?.public_id_exists &&
-            reconciled?.username_exists
-          ) {
-            await db.execute(sql.raw(`INSERT INTO sr_migrations (id) VALUES ('${id}') ON CONFLICT (id) DO NOTHING`));
-            appliedIds.add(id);
-            continue;
-          }
-        }
+        const isLatest = index === migrations.length - 1;
+        if (appliedIds.has(id) && (!isLatest || await isLatestMigrationSchemaComplete())) continue;
         await db.transaction(async (tx: any) => {
           for (const statement of migration.split('--> statement-breakpoint')) {
             const trimmed = statement.trim();
@@ -157,7 +159,7 @@ export function migrate(): Promise<void> {
               );
             }
           }
-          await tx.execute(sql.raw(`INSERT INTO sr_migrations (id) VALUES ('${id}')`));
+          await tx.execute(sql.raw(`INSERT INTO sr_migrations (id) VALUES ('${id}') ON CONFLICT (id) DO NOTHING`));
         });
       }
 

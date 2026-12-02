@@ -75,7 +75,7 @@ describe('executeMigrationStatement', () => {
     }
   });
 
-  it('reconciles an existing table while applying the full latest migration', async () => {
+  it('creates missing latest-migration tables when an earlier object already exists', async () => {
     const client = new PGlite();
     const database = drizzle(client);
     const applyMigration = async (migration: string, id: string) => {
@@ -105,6 +105,15 @@ describe('executeMigrationStatement', () => {
 
       const result = await database.execute(sql.raw("SELECT nextval('users_public_id_seq') AS id"));
       expect(result.rows[0]?.id).toBe(150000);
+      const missingTables = await database.execute(sql.raw(`
+        SELECT
+          to_regclass('public.ad_strategy_adsets') AS ad_strategy_adsets,
+          to_regclass('public.ad_publications') AS ad_publications
+      `));
+      expect(missingTables.rows[0]).toEqual({
+        ad_strategy_adsets: 'ad_strategy_adsets',
+        ad_publications: 'ad_publications',
+      });
     } finally {
       await client.close();
     }
