@@ -29,6 +29,11 @@ export class ReenAdsController {
     return this.reenads.searchLocations(requireTenant(user), query.trim());
   }
 
+  @Get('insights')
+  insights(@CurrentUser() user: AuthUser, @Query('days') days?: string) {
+    return this.reenads.insights(requireTenant(user), days ? Number(days) : 30);
+  }
+
   @Get('campaigns/:id')
   get(@CurrentUser() user: AuthUser, @Param('id') id: string) {
     return this.reenads.getCampaign(requireTenant(user), id);

@@ -115,6 +115,8 @@ export class CrmService {
           phoneE164: input.phoneE164,
           waId: input.waId,
           name: input.name,
+          city: input.city,
+          gender: input.gender,
           origin: input.origin ?? 'manual',
           campaignOrigin: input.campaignId,
           productInterest: input.productInterest,

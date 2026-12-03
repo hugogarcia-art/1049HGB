@@ -1,5 +1,15 @@
 import { z } from 'zod';
-import { CAMPAIGN_STATUSES, COMMERCIAL_STAGES, CONSENT_STATUSES, CONTACT_CLASSIFICATIONS, ROLES } from './constants';
+import {
+  CAMPAIGN_STATUSES,
+  COMMERCIAL_STAGES,
+  CONSENT_STATUSES,
+  CONTACT_CLASSIFICATIONS,
+  CONTACT_GENDERS,
+  FINANCIAL_TRANSACTION_CATEGORIES,
+  FINANCIAL_TRANSACTION_STATUSES,
+  FINANCIAL_TRANSACTION_TYPES,
+  ROLES,
+} from './constants';
 
 export const loginSchema = z.object({
   identifier: z.string().min(1).max(255),
@@ -25,12 +35,14 @@ export const registerSchema = z.object({
 });
 
 export const contactCreateSchema = z.object({
-  name: z.string().trim().min(1).max(120).optional(),
+  name: z.string().trim().min(1).max(120).nullable().optional(),
   phoneE164: z
     .string()
     .trim()
     .regex(/^\+[1-9]\d{7,14}$/, 'Formato E.164 requerido, por ejemplo +59171234567'),
   waId: z.string().trim().max(40).optional(),
+  city: z.string().trim().max(120).nullable().optional(),
+  gender: z.enum(CONTACT_GENDERS).nullable().optional(),
   origin: z.string().max(60).optional(),
   campaignId: z.string().uuid().optional(),
   productInterest: z.string().max(120).optional(),
@@ -48,6 +60,31 @@ export const contactUpdateSchema = contactCreateSchema.partial().extend({
   interestLevel: z.number().int().min(0).max(100).optional(),
   score: z.number().int().min(0).max(1000).optional(),
   classificationReason: z.string().max(500).optional(),
+});
+
+export const financialTransactionSchema = z.object({
+  type: z.enum(FINANCIAL_TRANSACTION_TYPES),
+  category: z.enum(FINANCIAL_TRANSACTION_CATEGORIES),
+  amount: z.number().positive().max(999_999_999),
+  currency: z.literal('BOB').default('BOB'),
+  status: z.enum(FINANCIAL_TRANSACTION_STATUSES).default('paid'),
+  contactId: z.uuid().optional(),
+  saleId: z.uuid().optional(),
+  adCampaignId: z.uuid().optional(),
+  note: z.string().trim().max(500).optional(),
+  occurredAt: z.iso.datetime().optional(),
+}).superRefine((entry, ctx) => {
+  if (entry.type === 'income' && entry.category !== 'sale_payment') {
+    ctx.addIssue({ code: 'custom', message: 'Los ingresos deben registrarse como pago de venta', path: ['category'] });
+  }
+  if (entry.type === 'expense' && entry.category === 'sale_payment') {
+    ctx.addIssue({ code: 'custom', message: 'Un pago de venta debe ser un ingreso', path: ['category'] });
+  }
+});
+
+export const financialSettingsSchema = z.object({
+  openingCapital: z.number().min(0).max(999_999_999),
+  asOf: z.iso.datetime(),
 });
 
 export const segmentCreateSchema = z.object({

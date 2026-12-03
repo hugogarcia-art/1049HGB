@@ -116,6 +116,38 @@ export class MetaSocialService {
     });
   }
 
+  async selectAdAccount(tenantId: string, adAccountId: string) {
+    const selectedId = adAccountId.trim().replace(/^act_/, '');
+    if (!selectedId) throw new BadRequestException('Selecciona una cuenta publicitaria');
+
+    return withTenant(tenantId, async (tx) => {
+      const [connection] = await tx
+        .select()
+        .from(socialConnections)
+        .where(and(eq(socialConnections.tenantId, tenantId), eq(socialConnections.provider, 'meta')))
+        .limit(1);
+      if (!connection || connection.status !== 'connected') {
+        throw new BadRequestException('Conecta primero una cuenta de Meta');
+      }
+
+      const accounts = Array.isArray(connection.adAccounts)
+        ? connection.adAccounts as Array<{ id?: string; accountId?: string }>
+        : [];
+      const selectedAccount = accounts.find((account) =>
+        (account.accountId ?? account.id ?? '').replace(/^act_/, '') === selectedId);
+      if (!selectedAccount) {
+        throw new BadRequestException('La cuenta publicitaria seleccionada no está disponible en esta conexión');
+      }
+
+      const [updated] = await tx
+        .update(socialConnections)
+        .set({ selectedAdAccountId: selectedId, updatedAt: new Date() })
+        .where(eq(socialConnections.id, connection.id))
+        .returning();
+      return this.sanitizeConnection(updated);
+    });
+  }
+
   async upsertConnection(tenantId: string, patch: Record<string, unknown>) {
     return withTenant(tenantId, async (tx) => {
       const [existing] = await tx.select().from(socialConnections).where(and(eq(socialConnections.tenantId, tenantId), eq(socialConnections.provider, 'meta'))).limit(1);

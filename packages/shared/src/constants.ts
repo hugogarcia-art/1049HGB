@@ -30,6 +30,14 @@ export const COMMERCIAL_STAGES = [
 
 export const CONSENT_STATUSES = ['unknown', 'opted_in', 'opted_out'] as const;
 
+export const CONTACT_GENDERS = ['female', 'male', 'non_binary', 'prefer_not_to_say'] as const;
+
+export const FINANCIAL_TRANSACTION_TYPES = ['income', 'expense'] as const;
+
+export const FINANCIAL_TRANSACTION_CATEGORIES = ['sale_payment', 'product_cost', 'shipping', 'advertising', 'other'] as const;
+
+export const FINANCIAL_TRANSACTION_STATUSES = ['pending', 'paid'] as const;
+
 export const CAMPAIGN_STATUSES = [
   'draft',
   'scheduled',

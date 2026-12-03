@@ -27,10 +27,12 @@ import { ReenAdsPublicController } from './reenads/reenads-public.controller';
 import { SocialModule } from './social/social.module';
 import { ReenManagerModule } from './reenmanager/reenmanager.module';
 import { WhatsappBulkModule } from './whatsapp/whatsapp-bulk.module';
+import { FinanceController } from './finance/finance.controller';
+import { FinanceService } from './finance/finance.service';
 
 @Module({
   imports: [SocialModule, ReenManagerModule, WhatsappBulkModule],
-  controllers: [AuthController, CrmController, WorkspaceController, WebhookController, BillingWebhookController, ReenAdsController, ReenAdsPublicController, HealthController],
+  controllers: [AuthController, CrmController, WorkspaceController, WebhookController, BillingWebhookController, ReenAdsController, ReenAdsPublicController, FinanceController, HealthController],
   providers: [
     AuthService,
     OAuthAuthService,
@@ -49,6 +51,7 @@ import { WhatsappBulkModule } from './whatsapp/whatsapp-bulk.module';
     BillingProviders,
     BillingService,
     ReenAdsService,
+    FinanceService,
   ],
 })
 export class AppModule {}

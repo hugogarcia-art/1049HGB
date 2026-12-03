@@ -22,7 +22,7 @@ export function ContactsModule({ initialSearch = '' }: { initialSearch?: string 
   const [selected, setSelected] = useState<string[]>([]);
   const [detailId, setDetailId] = useState<string | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
-  const [form, setForm] = useState({ name: '', phoneE164: '', productInterest: '', consentStatus: 'opted_in', tags: '' });
+  const [form, setForm] = useState({ name: '', phoneE164: '', city: '', gender: '', productInterest: '', consentStatus: 'unknown', tags: '' });
 
   useEffect(() => setSearch(initialSearch), [initialSearch]);
   useEffect(() => setPage(1), [search, classification]);
@@ -42,6 +42,8 @@ export function ContactsModule({ initialSearch = '' }: { initialSearch?: string 
     mutationFn: () => api.post('/contacts', {
       name: form.name.trim() || undefined,
       phoneE164: form.phoneE164.trim(),
+      city: form.city.trim() || undefined,
+      gender: form.gender || undefined,
       productInterest: form.productInterest.trim() || undefined,
       consentStatus: form.consentStatus,
       origin: 'manual',
@@ -49,7 +51,7 @@ export function ContactsModule({ initialSearch = '' }: { initialSearch?: string 
     }),
     onSuccess: () => {
       setCreateOpen(false);
-      setForm({ name: '', phoneE164: '', productInterest: '', consentStatus: 'opted_in', tags: '' });
+      setForm({ name: '', phoneE164: '', city: '', gender: '', productInterest: '', consentStatus: 'unknown', tags: '' });
       notify('Contacto creado correctamente', 'success');
       invalidate();
     },
@@ -223,8 +225,18 @@ export function ContactsModule({ initialSearch = '' }: { initialSearch?: string 
             }}
             className="form-grid"
           >
-            <Field label="Nombre"><input className="input" value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} placeholder="Nombre del cliente" /></Field>
+            <Field label="Nombre completo"><input className="input" value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} placeholder="Nombre del cliente" /></Field>
             <Field label="WhatsApp (E.164) *"><input className="input" required value={form.phoneE164} onChange={(event) => setForm({ ...form, phoneE164: event.target.value })} placeholder="+59171234567" /></Field>
+            <Field label="Ciudad"><input className="input" value={form.city} onChange={(event) => setForm({ ...form, city: event.target.value })} placeholder="Ciudad del cliente" /></Field>
+            <Field label="Género (opcional)" help="Registra solo lo que la persona declare; no se infiere.">
+              <select className="select" value={form.gender} onChange={(event) => setForm({ ...form, gender: event.target.value })}>
+                <option value="">No indicado</option>
+                <option value="female">Mujer</option>
+                <option value="male">Hombre</option>
+                <option value="non_binary">No binario</option>
+                <option value="prefer_not_to_say">Prefiere no decirlo</option>
+              </select>
+            </Field>
             <Field label="Producto de interés"><input className="input" value={form.productInterest} onChange={(event) => setForm({ ...form, productInterest: event.target.value })} placeholder="Ej. Auriculares Pro" /></Field>
             <Field label="Etiquetas" help="Separadas por coma"><input className="input" value={form.tags} onChange={(event) => setForm({ ...form, tags: event.target.value })} placeholder="interesado, vip" /></Field>
             <Field label="Consentimiento" full help="Solo los contactos con consentimiento vigente son elegibles para campañas.">

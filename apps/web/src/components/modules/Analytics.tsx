@@ -8,6 +8,7 @@ import { DEMO_MODE, demoSeries, demoSummary } from '@/lib/demo';
 import { formatDate, formatMoney, formatNumber, STATUS_LABELS } from '@/lib/format';
 import { BarChart, DonutChart, LineChart } from '../charts';
 import { Card, DemoBadge, EmptyState, LoadingState, PageHeading, Pill } from '../ui';
+import { FinancialTracking } from './FinancialTracking';
 
 type Series = {
   contacts: Array<{ day: string; value: number }>;
@@ -128,6 +129,8 @@ export function AnalyticsModule() {
           <BarChart items={data.sales.map((sale) => ({ label: formatDate(sale.day), value: Number(sale.value), color: '#22c55e' }))} />
         </Card>
       ) : null}
+
+      <FinancialTracking days={days} />
     </>
   );
 }

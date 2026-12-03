@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { MessageSquare, RefreshCw, Save, StickyNote, Trash2, X } from 'lucide-react';
 import { api } from '@/lib/api';
@@ -16,7 +16,7 @@ import {
   STAGE_LABELS,
 } from '@/lib/format';
 import { useToast } from '../Providers';
-import { EmptyState, LoadingState, Pill, SoftPill } from '../ui';
+import { EmptyState, Field, LoadingState, Pill, SoftPill } from '../ui';
 
 export type ContactDetail = Record<string, any> & {
   id: string;
@@ -37,9 +37,21 @@ export function ContactDrawer({ id, onClose }: { id: string; onClose: () => void
   const [note, setNote] = useState('');
   const [reply, setReply] = useState('');
   const [tab, setTab] = useState<'resumen' | 'mensajes' | 'notas'>('resumen');
+  const [profile, setProfile] = useState({ name: '', city: '', gender: '', consentStatus: 'unknown', consentSource: '' });
 
   const contact = useQuery({ queryKey: ['contact', id], queryFn: () => api.get<ContactDetail>(`/contacts/${id}`), refetchInterval: 5000 });
   const waStatus = useQuery({ queryKey: ['whatsapp-status'], queryFn: () => api.get<any>('/whatsapp/status'), retry: false });
+
+  useEffect(() => {
+    if (!contact.data) return;
+    setProfile({
+      name: contact.data.name ?? '',
+      city: contact.data.city ?? '',
+      gender: contact.data.gender ?? '',
+      consentStatus: contact.data.consentStatus ?? 'unknown',
+      consentSource: contact.data.consentSource ?? '',
+    });
+  }, [contact.data?.id, contact.data?.name, contact.data?.city, contact.data?.gender, contact.data?.consentStatus, contact.data?.consentSource]);
 
   const invalidate = () => {
     queryClient.invalidateQueries({ queryKey: ['contact', id] });
@@ -62,6 +74,21 @@ export function ContactDrawer({ id, onClose }: { id: string; onClose: () => void
     onSuccess: () => {
       setNote('');
       notify('Nota guardada', 'success');
+      invalidate();
+    },
+    onError: (error: Error) => notify(error.message, 'error'),
+  });
+
+  const updateProfile = useMutation({
+    mutationFn: () => api.patch(`/contacts/${id}`, {
+      name: profile.name.trim() || null,
+      city: profile.city.trim() || null,
+      gender: profile.gender || null,
+      consentStatus: profile.consentStatus,
+      consentSource: profile.consentSource.trim() || 'crm',
+    }),
+    onSuccess: () => {
+      notify('Datos del cliente actualizados', 'success');
       invalidate();
     },
     onError: (error: Error) => notify(error.message, 'error'),
@@ -168,6 +195,39 @@ export function ContactDrawer({ id, onClose }: { id: string; onClose: () => void
                 </div>
               </div>
             </div>
+
+            <form className="form-grid" onSubmit={(event) => { event.preventDefault(); updateProfile.mutate(); }}>
+              <Field label="Nombre completo" full>
+                <input className="input" value={profile.name} onChange={(event) => setProfile({ ...profile, name: event.target.value })} maxLength={120} />
+              </Field>
+              <Field label="Ciudad">
+                <input className="input" value={profile.city} onChange={(event) => setProfile({ ...profile, city: event.target.value })} maxLength={120} />
+              </Field>
+              <Field label="Género (opcional)" help="Solo si la persona lo declara; nunca se infiere.">
+                <select className="select" value={profile.gender} onChange={(event) => setProfile({ ...profile, gender: event.target.value })}>
+                  <option value="">No indicado</option>
+                  <option value="female">Mujer</option>
+                  <option value="male">Hombre</option>
+                  <option value="non_binary">No binario</option>
+                  <option value="prefer_not_to_say">Prefiere no decirlo</option>
+                </select>
+              </Field>
+              <Field label="Consentimiento de marketing">
+                <select className="select" value={profile.consentStatus} onChange={(event) => setProfile({ ...profile, consentStatus: event.target.value })}>
+                  <option value="unknown">No confirmado</option>
+                  <option value="opted_in">Aceptó recibir mensajes</option>
+                  <option value="opted_out">Se dio de baja</option>
+                </select>
+              </Field>
+              <Field label="Fuente del consentimiento" help="Registra dónde confirmó el cliente.">
+                <input className="input" value={profile.consentSource} onChange={(event) => setProfile({ ...profile, consentSource: event.target.value })} maxLength={120} placeholder="Ej. formulario o mensaje de WhatsApp" />
+              </Field>
+              <div className="full" style={{ display: 'flex', justifyContent: 'flex-end' }}>
+                <button className="btn btn-primary btn-sm" type="submit" disabled={updateProfile.isPending}>
+                  {updateProfile.isPending ? 'Guardando…' : 'Guardar datos'}
+                </button>
+              </div>
+            </form>
 
             {item.classificationReason ? (
               <div className="glass-subtle" style={{ padding: 12, fontSize: 11, lineHeight: 1.65 }}>

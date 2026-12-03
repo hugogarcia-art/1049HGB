@@ -75,6 +75,19 @@ function extractPixelId(pixelCode?: string | null) {
   return undefined;
 }
 
+function finiteNumber(value: unknown) {
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : 0;
+}
+
+function metaActionTotal(value: unknown, matches: (actionType: string) => boolean) {
+  if (!Array.isArray(value)) return 0;
+  return value.reduce((total, action: any) => {
+    const actionType = String(action?.action_type ?? '').toLowerCase();
+    return matches(actionType) ? total + finiteNumber(action.value) : total;
+  }, 0);
+}
+
 const STRATEGY_PRESETS = [
   { key: 'broad', label: 'Amplio / Descubrimiento', optimizationGoal: 'LINK_CLICKS', billingEvent: 'IMPRESSIONS', audience: { geo_locations: { countries: ['BO'] } } },
   { key: 'interest', label: 'Intereses / Intención', optimizationGoal: 'LINK_CLICKS', billingEvent: 'IMPRESSIONS', audience: { geo_locations: { countries: ['BO'] }, age_min: 18, age_max: 45 } },
@@ -126,6 +139,134 @@ export class ReenAdsService {
       longitude: Number.isFinite(Number(location.longitude)) ? Number(location.longitude) : null,
       supportsLocation: Boolean(location.supports_location),
     })).filter((location: any) => location.key && location.name && location.supportsLocation);
+  }
+
+  async insights(tenantId: string, requestedDays = 30) {
+    const days = Math.min(90, Math.max(1, Math.floor(requestedDays)));
+    const active = await this.meta.getActiveToken(tenantId);
+    if (!active.adAccountId) throw new ServiceUnavailableException('Conecta una cuenta publicitaria de Meta para consultar inversión y alcance.');
+
+    const until = new Date();
+    const since = new Date(until.getTime() - (days - 1) * 86_400_000);
+    const date = (value: Date) => value.toISOString().slice(0, 10);
+    const timeRange = JSON.stringify({ since: date(since), until: date(until) });
+    const accountResult = await this.meta.graphGet(`act_${active.adAccountId}/insights`, active.token, {
+      fields: 'spend,reach,impressions,clicks',
+      level: 'account',
+      time_range: timeRange,
+      limit: '1',
+    });
+    const campaignResult = await this.meta.graphGet(`act_${active.adAccountId}/insights`, active.token, {
+      fields: 'campaign_id,campaign_name,spend,reach,impressions,clicks',
+      level: 'campaign',
+      time_range: timeRange,
+      limit: '100',
+    });
+    const adResult = await this.meta.graphGet(`act_${active.adAccountId}/insights`, active.token, {
+      fields: 'campaign_id,campaign_name,ad_id,ad_name,spend,reach,impressions,clicks,actions,action_values',
+      level: 'ad',
+      time_range: timeRange,
+      limit: '100',
+    });
+    const account = Array.isArray(accountResult?.data) ? accountResult.data[0] : null;
+    type InternalCampaign = {
+      id: string;
+      name: string;
+      metaCampaignId: string | null;
+      metadata: Record<string, unknown> | null;
+    };
+    type InternalVariant = { id: string; campaignId: string; name: string; metaAdId: string | null };
+    const [internalCampaigns, internalVariants]: [InternalCampaign[], InternalVariant[]] = await Promise.all([
+      withTenant(tenantId, (tx) => tx
+        .select({ id: adCampaigns.id, name: adCampaigns.name, metaCampaignId: adCampaigns.metaCampaignId, metadata: adCampaigns.metadata })
+        .from(adCampaigns)
+        .where(eq(adCampaigns.tenantId, tenantId))),
+      withTenant(tenantId, (tx) => tx
+        .select({ id: adCampaignVariants.id, campaignId: adCampaignVariants.campaignId, name: adCampaignVariants.name, metaAdId: adCampaignVariants.metaAdId })
+        .from(adCampaignVariants)
+        .where(eq(adCampaignVariants.tenantId, tenantId))),
+    ]);
+    const internalCampaignsByMetaId = new Map<string, { id: string; name: string }>();
+    const internalCampaignsById = new Map<string, InternalCampaign>();
+    const internalVariantsByMetaId = new Map<string, InternalVariant>();
+    for (const campaign of internalCampaigns) {
+      internalCampaignsById.set(campaign.id, campaign);
+      if (campaign.metaCampaignId) {
+        internalCampaignsByMetaId.set(campaign.metaCampaignId, { id: campaign.id, name: campaign.name });
+      }
+    }
+    for (const variant of internalVariants) {
+      if (variant.metaAdId) internalVariantsByMetaId.set(variant.metaAdId, variant);
+    }
+    const launchedAds = internalVariants.flatMap((variant) => {
+      if (!variant.metaAdId) return [];
+      const campaign = internalCampaignsById.get(variant.campaignId);
+      if (!campaign) return [];
+      const campaignAccountId = String((campaign.metadata as Record<string, unknown> | null)?.adAccountId ?? '').replace(/^act_/, '');
+      if (campaignAccountId && campaignAccountId !== active.adAccountId) return [];
+      return [{
+        adId: variant.metaAdId,
+        adName: variant.name,
+        campaignId: campaign.metaCampaignId ?? '',
+        campaignName: campaign.name,
+        reenAdsCampaignId: campaign.id,
+        reenAdsCampaignName: campaign.name,
+      }];
+    });
+    const campaigns = (Array.isArray(campaignResult?.data) ? campaignResult.data : []).map((row: any) => {
+      const internalCampaign = internalCampaignsByMetaId.get(String(row.campaign_id ?? ''));
+      return {
+      campaignId: String(row.campaign_id ?? ''),
+      name: String(row.campaign_name ?? row.campaign_id ?? 'Campaña'),
+      reenAdsCampaignId: internalCampaign?.id ?? null,
+      reenAdsCampaignName: internalCampaign?.name ?? null,
+      spend: finiteNumber(row.spend),
+      reach: finiteNumber(row.reach),
+      impressions: finiteNumber(row.impressions),
+      clicks: finiteNumber(row.clicks),
+      };
+    });
+    const ads = (Array.isArray(adResult?.data) ? adResult.data : []).map((row: any) => {
+      const campaignId = String(row.campaign_id ?? '');
+      const internalCampaign = internalCampaignsByMetaId.get(campaignId);
+      const internalVariant = internalVariantsByMetaId.get(String(row.ad_id ?? ''));
+      return {
+        adId: String(row.ad_id ?? ''),
+        adName: String(row.ad_name ?? row.ad_id ?? 'Anuncio'),
+        campaignId,
+        campaignName: String(row.campaign_name ?? campaignId),
+        reenAdsCampaignId: internalVariant?.campaignId ?? internalCampaign?.id ?? null,
+        reenAdsCampaignName: internalVariant?.name ?? internalCampaign?.name ?? null,
+        spend: finiteNumber(row.spend),
+        reach: finiteNumber(row.reach),
+        impressions: finiteNumber(row.impressions),
+        clicks: finiteNumber(row.clicks),
+        pixelPurchases: metaActionTotal(row.actions, (type) => type.includes('fb_pixel') && type.includes('purchase')),
+        pixelLeads: metaActionTotal(row.actions, (type) => type.includes('fb_pixel') && type.includes('lead')),
+        pixelPurchaseValue: metaActionTotal(row.action_values, (type) => type.includes('fb_pixel') && type.includes('purchase')),
+      };
+    });
+    const accountDetails = Array.isArray(active.connection?.adAccounts)
+      ? active.connection.adAccounts.find((item: any) => String(item.accountId ?? item.id ?? '').replace(/^act_/, '') === active.adAccountId)
+      : null;
+
+    return {
+      periodDays: days,
+      since: date(since),
+      until: date(until),
+      currency: String(accountDetails?.currency ?? 'BOB'),
+      adAccountId: active.adAccountId,
+      adAccountName: accountDetails?.name ?? null,
+      totals: {
+        spend: finiteNumber(account?.spend),
+        reach: finiteNumber(account?.reach),
+        impressions: finiteNumber(account?.impressions),
+        clicks: finiteNumber(account?.clicks),
+      },
+      campaigns,
+      ads,
+      launchedAds,
+    };
   }
 
   async getPublicMedia(tenantId: string, mediaId: string, token: string) {
@@ -700,7 +841,7 @@ export class ReenAdsService {
         status: 'published_paused',
         metaCampaignId: String(campaignRes.id),
         publishError: pagePublishError,
-        metadata: { ...metadata, publishToPage },
+        metadata: { ...metadata, publishToPage, adAccountId: account },
         publishedAt: new Date(),
         updatedAt: new Date(),
       }).where(eq(adCampaigns.id, id)));

@@ -19,6 +19,12 @@ export class SocialController {
     return this.meta.selectPage(requireTenant(user), body.pageId);
   }
 
+  @Patch('ad-account')
+  selectAdAccount(@CurrentUser() user: AuthUser, @Body() body: { adAccountId?: string }) {
+    if (typeof body?.adAccountId !== 'string') throw new BadRequestException('adAccountId es requerido');
+    return this.meta.selectAdAccount(requireTenant(user), body.adAccountId);
+  }
+
   @Get('connect-url')
   connectUrl(@CurrentUser() user: AuthUser, @Query('redirectUri') redirectUri?: string) {
     const cfg = this.meta.config();

@@ -43,6 +43,20 @@
       "when": 1796270421038,
       "tag": "0005_spotty_rage",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796276623707,
+      "tag": "0006_nervous_groot",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1796277341444,
+      "tag": "0007_slow_serpent_society",
+      "breakpoints": true
     }
   ]
 }

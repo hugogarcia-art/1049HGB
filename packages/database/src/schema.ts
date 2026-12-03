@@ -277,6 +277,8 @@ export const contacts = pgTable(
     waId: text('wa_id'),
     phoneE164: text('phone_e164').notNull(),
     name: text('name'),
+    city: text('city'),
+    gender: text('gender'),
     origin: text('origin').notNull().default('manual'),
     campaignOrigin: text('campaign_origin'),
     productInterest: text('product_interest'),
@@ -800,6 +802,43 @@ export const adCampaigns = pgTable(
   (table) => [
     index('ad_campaigns_tenant_idx').on(table.tenantId),
     index('ad_campaigns_tenant_status_idx').on(table.tenantId, table.status),
+  ],
+);
+
+export const financialSettings = pgTable(
+  'financial_settings',
+  {
+    tenantId: tenantRef().references(() => tenants.id, { onDelete: 'cascade' }).primaryKey(),
+    openingCapital: numeric('opening_capital', { precision: 14, scale: 2 }).notNull().default('0'),
+    currency: text('currency').notNull().default('BOB'),
+    asOf: timestamp('as_of', { withTimezone: true }).defaultNow().notNull(),
+    ...timestamps(),
+  },
+);
+
+export const financialTransactions = pgTable(
+  'financial_transactions',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantId: tenantRef().references(() => tenants.id, { onDelete: 'cascade' }),
+    type: text('type').notNull(),
+    category: text('category').notNull(),
+    amount: numeric('amount', { precision: 14, scale: 2 }).notNull(),
+    currency: text('currency').notNull().default('BOB'),
+    status: text('status').notNull().default('paid'),
+    contactId: uuid('contact_id').references(() => contacts.id, { onDelete: 'set null' }),
+    saleId: uuid('sale_id').references(() => sales.id, { onDelete: 'set null' }),
+    adCampaignId: uuid('ad_campaign_id').references(() => adCampaigns.id, { onDelete: 'set null' }),
+    note: text('note'),
+    occurredAt: timestamp('occurred_at', { withTimezone: true }).defaultNow().notNull(),
+    createdBy: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
+    ...timestamps(),
+  },
+  (table) => [
+    index('financial_transactions_tenant_occurred_idx').on(table.tenantId, table.occurredAt),
+    index('financial_transactions_tenant_category_idx').on(table.tenantId, table.category),
+    index('financial_transactions_sale_idx').on(table.saleId),
+    index('financial_transactions_ad_campaign_idx').on(table.adCampaignId),
   ],
 );
 
