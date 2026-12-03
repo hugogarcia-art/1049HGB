@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { AuthService } from './auth/auth.service';
+import { OAuthAuthService } from './auth/oauth-auth.service';
 import { AuthController } from './auth/auth.controller';
 import { CrmService } from './core/crm.service';
 import { CrmController } from './core/crm.controller';
@@ -32,6 +33,7 @@ import { WhatsappBulkModule } from './whatsapp/whatsapp-bulk.module';
   controllers: [AuthController, CrmController, WorkspaceController, WebhookController, BillingWebhookController, ReenAdsController, ReenAdsPublicController, HealthController],
   providers: [
     AuthService,
+    OAuthAuthService,
     CrmService,
     WorkspaceService,
     WebhookService,

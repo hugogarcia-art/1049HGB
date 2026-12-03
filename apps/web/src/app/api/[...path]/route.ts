@@ -14,12 +14,19 @@ async function handler(request: NextRequest, context: { params: Promise<{ path: 
   if (contentType) headers.set('content-type', contentType);
 
   const body = request.method === 'GET' || request.method === 'HEAD' ? undefined : await request.arrayBuffer();
-  const upstream = await fetch(target, { method: request.method, headers, body, cache: 'no-store' });
+  const upstream = await fetch(target, { method: request.method, headers, body, cache: 'no-store', redirect: 'manual' });
   const responseHeaders = new Headers();
   const responseContentType = upstream.headers.get('content-type');
   if (responseContentType) responseHeaders.set('content-type', responseContentType);
-  const setCookie = upstream.headers.get('set-cookie');
-  if (setCookie) responseHeaders.set('set-cookie', setCookie);
+  const location = upstream.headers.get('location');
+  if (location) responseHeaders.set('location', location);
+  const setCookies = (upstream.headers as Headers & { getSetCookie?: () => string[] }).getSetCookie?.();
+  if (setCookies?.length) {
+    for (const setCookie of setCookies) responseHeaders.append('set-cookie', setCookie);
+  } else {
+    const setCookie = upstream.headers.get('set-cookie');
+    if (setCookie) responseHeaders.set('set-cookie', setCookie);
+  }
   return new NextResponse(await upstream.arrayBuffer(), { status: upstream.status, headers: responseHeaders });
 }
 

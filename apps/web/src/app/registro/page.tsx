@@ -80,7 +80,7 @@ export default function RegisterPage() {
             <Sparkles size={22} />
           </div>
           <div className="eyebrow" style={{ marginTop: 16 }}>Comienza gratis</div>
-          <h1>Crea tu espacio de trabajo</h1>
+          <h1>Crea tu cuenta gratis</h1>
           <p>Registra tu empresa, conecta tu WhatsApp Business y empieza a recuperar clientes hoy mismo.</p>
 
           {error ? <div className="notice" style={{ marginBottom: 14 }}>{error}</div> : null}

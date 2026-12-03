@@ -6,6 +6,11 @@ export const loginSchema = z.object({
   password: z.string().min(8).max(128),
 });
 
+export const oauthEmailVerificationSchema = z.object({
+  challengeId: z.string().uuid(),
+  code: z.string().regex(/^[0-9]{6}$/),
+});
+
 export const registerSchema = z.object({
   companyName: z.string().min(2).max(120),
   slug: z

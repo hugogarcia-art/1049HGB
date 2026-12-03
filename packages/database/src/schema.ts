@@ -65,6 +65,44 @@ export const users = pgTable(
   ],
 );
 
+export const oauthIdentities = pgTable(
+  'user_oauth_identities',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+    provider: text('provider').notNull(),
+    providerSubject: text('provider_subject').notNull(),
+    email: text('email').notNull(),
+    ...timestamps(),
+  },
+  (table) => [
+    uniqueIndex('user_oauth_identity_provider_subject_uq').on(table.provider, table.providerSubject),
+    uniqueIndex('user_oauth_identity_provider_user_uq').on(table.provider, table.userId),
+    index('user_oauth_identity_user_idx').on(table.userId),
+  ],
+);
+
+export const authEmailChallenges = pgTable(
+  'auth_email_challenges',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+    provider: text('provider').notNull(),
+    providerSubject: text('provider_subject').notNull(),
+    email: text('email').notNull(),
+    fullName: text('full_name').notNull(),
+    codeHash: text('code_hash').notNull(),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    attempts: integer('attempts').notNull().default(0),
+    consumedAt: timestamp('consumed_at', { withTimezone: true }),
+    ...timestamps(),
+  },
+  (table) => [
+    index('auth_email_challenges_expiry_idx').on(table.expiresAt),
+    index('auth_email_challenges_user_idx').on(table.userId),
+  ],
+);
+
 export const roles = pgTable('roles', {
   id: uuid('id').primaryKey().defaultRandom(),
   tenantId: uuid('tenant_id'),
@@ -1058,6 +1096,8 @@ export const TENANT_SCOPED_TABLES = [
 export const schema = {
   tenants,
   users,
+  oauthIdentities,
+  authEmailChallenges,
   roles,
   permissions,
   userRoles,
