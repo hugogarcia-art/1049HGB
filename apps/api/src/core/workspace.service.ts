@@ -280,7 +280,7 @@ export class WorkspaceService {
   }
 
   async connectWhatsapp(tenantId: string, input: any) {
-    if (!process.env.META_APP_ID || !process.env.META_SYSTEM_USER_TOKEN || !process.env.META_APP_SECRET) {
+    if (!process.env.META_APP_ID || !process.env.META_APP_SECRET) {
       throw new ServiceUnavailableException('La integración de Meta no está configurada en el servidor');
     }
     const version = process.env.META_GRAPH_VERSION ?? 'v27.0';

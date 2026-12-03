@@ -239,7 +239,7 @@ export function WhatsappModule() {
       notify('META_APP_ID no está configurado en el servidor', 'error');
       return;
     }
-    // Facebook Login requiere HTTPS; en HTTP usamos redirect OAuth manual.
+    // Facebook Login requires the same redirect URI when exchanging the code.
     const redirectUri = `${window.location.origin}/whatsapp`;
     const scope = 'whatsapp_business_management,whatsapp_business_messaging';
     const url = `https://www.facebook.com/v27.0/dialog/oauth?client_id=${appId}&redirect_uri=${encodeURIComponent(redirectUri)}&scope=${encodeURIComponent(scope)}&response_type=code`;
@@ -251,7 +251,11 @@ export function WhatsappModule() {
     const params = new URLSearchParams(window.location.search);
     const code = params.get('code');
     if (code) {
-      setForm((current) => ({ ...current, code }));
+      setForm((current) => ({
+        ...current,
+        code,
+        redirectUri: `${window.location.origin}/whatsapp`,
+      }));
       setConnectOpen(true);
       notify('Código de autorización recibido. Completa WABA y número para finalizar.', 'success');
       window.history.replaceState({}, '', '/whatsapp');
