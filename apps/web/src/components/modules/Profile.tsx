@@ -1,117 +1,218 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Camera, ImageIcon, Save, User } from 'lucide-react';
+import { Building2, Camera, Hash, ImageIcon, Mail, ShieldCheck, UserRound } from 'lucide-react';
 import { api, type AuthUser } from '@/lib/api';
 import { useToast } from '../Providers';
-import { Card, LoadingState, PageHeading } from '../ui';
+import { Card, EmptyState, LoadingState, PageHeading, Pill } from '../ui';
+
+const roleLabels: Record<AuthUser['role'], string> = {
+  superadmin: 'Superadministrador',
+  admin: 'Administrador',
+  supervisor: 'Supervisor',
+  agent: 'Agente',
+};
 
 export function ProfileModule() {
   const { notify } = useToast();
   const queryClient = useQueryClient();
   const me = useQuery({ queryKey: ['me'], queryFn: () => api.get<AuthUser>('/auth/me') });
-
   const [cover, setCover] = useState<string | null>(null);
   const [avatar, setAvatar] = useState<string | null>(null);
   const coverRef = useRef<HTMLInputElement>(null);
   const avatarRef = useRef<HTMLInputElement>(null);
 
   const upload = useMutation({
-    mutationFn: async (file: File) => {
-      const result: any = await api.upload('/media', file, { kind: 'image' });
-      return result;
-    },
-    onSuccess: (result: any) => {
+    mutationFn: (file: File) => api.upload('/media', file, { kind: 'image' }),
+    onSuccess: () => {
       notify('Imagen subida correctamente', 'success');
       queryClient.invalidateQueries({ queryKey: ['media'] });
     },
     onError: (error: Error) => notify(error.message, 'error'),
   });
 
-  async function handleCover(file: File) {
-    const url = URL.createObjectURL(file);
-    setCover(url);
-    await upload.mutateAsync(file);
+  useEffect(() => {
+    return () => {
+      if (cover) URL.revokeObjectURL(cover);
+    };
+  }, [cover]);
+
+  useEffect(() => {
+    return () => {
+      if (avatar) URL.revokeObjectURL(avatar);
+    };
+  }, [avatar]);
+
+  function handleCover(file: File) {
+    const previewUrl = URL.createObjectURL(file);
+    upload.mutate(file, {
+      onSuccess: () => setCover(previewUrl),
+      onError: () => URL.revokeObjectURL(previewUrl),
+    });
   }
 
-  async function handleAvatar(file: File) {
-    const url = URL.createObjectURL(file);
-    setAvatar(url);
-    await upload.mutateAsync(file);
+  function handleAvatar(file: File) {
+    const previewUrl = URL.createObjectURL(file);
+    upload.mutate(file, {
+      onSuccess: () => setAvatar(previewUrl),
+      onError: () => URL.revokeObjectURL(previewUrl),
+    });
   }
 
-  if (me.isLoading) return <LoadingState />;
-  if (!me.data) return null;
+  if (me.isLoading) return <LoadingState label="Cargando perfil…" />;
+
+  if (me.isError || !me.data) {
+    return (
+      <>
+        <PageHeading eyebrow="Cuenta" title="Mi perfil" description="Consulta tu información personal y de acceso." />
+        <Card>
+          <EmptyState
+            title="No se pudo cargar tu perfil"
+            description="Comprueba tu conexión e inténtalo de nuevo."
+            action={<button className="btn btn-sm" type="button" onClick={() => me.refetch()}>Reintentar</button>}
+          />
+        </Card>
+      </>
+    );
+  }
+
   const user = me.data;
+  const initials = user.fullName
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0])
+    .join('')
+    .toUpperCase() || 'U';
+  const accountDetails = [
+    { label: 'Nombre completo', value: user.fullName || '—', icon: UserRound },
+    { label: 'Correo electrónico', value: user.email || '—', icon: Mail },
+    { label: 'Nombre de usuario', value: user.username || '—', icon: UserRound },
+    { label: 'ID de usuario', value: String(user.publicId ?? user.id), icon: Hash },
+  ];
 
   return (
     <>
-      <PageHeading eyebrow="Mi espacio" title="Mi perfil" description="Gestiona tu portada, foto de perfil y datos personales." />
+      <PageHeading
+        eyebrow="Cuenta"
+        title="Mi perfil"
+        description="Tu identidad y la información del espacio de trabajo."
+      />
 
-      {/* Portada */}
-      <div style={{ position: 'relative', borderRadius: 18, overflow: 'hidden', height: 220, background: 'linear-gradient(135deg, rgba(59,130,246,0.3), rgba(245,158,11,0.2))', border: '1px solid var(--border)' }}>
-        {cover ? (
-          <img src={cover} alt="portada" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-        ) : (
-          <div style={{ display: 'grid', placeItems: 'center', height: '100%', color: 'var(--muted)', fontSize: 13 }}>
-            <ImageIcon size={32} style={{ marginBottom: 8 }} />
-            Sin portada
-          </div>
-        )}
-        <button
-          className="btn btn-sm"
-          type="button"
-          style={{ position: 'absolute', bottom: 12, right: 12 }}
-          onClick={() => coverRef.current?.click()}
-          disabled={upload.isPending}
-        >
-          <Camera size={14} /> {upload.isPending ? 'Subiendo…' : 'Cambiar portada'}
-        </button>
-        <input ref={coverRef} type="file" accept="image/*" style={{ display: 'none' }} onChange={(e) => { const f = e.target.files?.[0]; if (f) void handleCover(f); e.target.value = ''; }} />
-      </div>
-
-      {/* Avatar + datos */}
-      <div style={{ display: 'flex', gap: 20, alignItems: 'flex-start', marginTop: 18, flexWrap: 'wrap' }}>
-        <div style={{ position: 'relative' }}>
-          <div style={{ width: 96, height: 96, borderRadius: '50%', overflow: 'hidden', border: '3px solid var(--border)', background: 'var(--glass-strong)', display: 'grid', placeItems: 'center' }}>
-            {avatar ? (
-              <img src={avatar} alt="avatar" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-            ) : (
-              <User size={40} style={{ color: 'var(--muted)' }} />
-            )}
-          </div>
+      <section className="profile-overview" aria-label="Resumen del perfil">
+        <div className="profile-cover">
+          {cover ? (
+            <img src={cover} alt="" />
+          ) : (
+            <div className="profile-cover-placeholder">
+              <ImageIcon size={28} />
+              <span>Portada del perfil</span>
+            </div>
+          )}
           <button
-            className="btn btn-sm"
+            className="btn btn-sm profile-cover-action"
             type="button"
-            style={{ position: 'absolute', bottom: 0, right: 0, borderRadius: '50%', padding: 6 }}
-            onClick={() => avatarRef.current?.click()}
+            onClick={() => coverRef.current?.click()}
             disabled={upload.isPending}
           >
-            <Camera size={12} />
+            <Camera size={14} /> {upload.isPending ? 'Subiendo…' : 'Cambiar portada'}
           </button>
-          <input ref={avatarRef} type="file" accept="image/*" style={{ display: 'none' }} onChange={(e) => { const f = e.target.files?.[0]; if (f) void handleAvatar(f); e.target.value = ''; }} />
+          <input
+            ref={coverRef}
+            className="profile-file-input"
+            type="file"
+            accept="image/*"
+            aria-label="Seleccionar imagen de portada"
+            onChange={(event) => {
+              const file = event.currentTarget.files?.[0];
+              if (file) handleCover(file);
+              event.currentTarget.value = '';
+            }}
+          />
         </div>
 
-        <div style={{ flex: 1, minWidth: 280 }}>
-        <Card title="Datos personales" subtitle="Información de tu cuenta">
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-            {[
-              ['ID de usuario', user.publicId ?? user.id],
-              ['Nombre', user.fullName],
-              ['Correo', user.email],
-              ['Usuario', user.username ?? '—'],
-              ['Rol', user.role],
-              ['Empresa', user.tenant?.name ?? '—'],
-            ].map(([label, value]) => (
-              <div key={label} style={{ display: 'flex', justifyContent: 'space-between', gap: 12, borderBottom: '1px solid var(--border-soft)', paddingBottom: 8 }}>
-                <span style={{ fontSize: 11, color: 'var(--muted)' }}>{label}</span>
-                <strong style={{ fontSize: 11, textAlign: 'right' }}>{value}</strong>
+        <div className="profile-identity">
+          <div className="profile-avatar-shell">
+            <div className="profile-avatar">
+              {avatar ? <img src={avatar} alt={`Foto de ${user.fullName}`} /> : <span>{initials}</span>}
+            </div>
+            <button
+              className="profile-avatar-action"
+              type="button"
+              aria-label="Cambiar foto de perfil"
+              onClick={() => avatarRef.current?.click()}
+              disabled={upload.isPending}
+            >
+              <Camera size={14} />
+            </button>
+            <input
+              ref={avatarRef}
+              className="profile-file-input"
+              type="file"
+              accept="image/*"
+              aria-label="Seleccionar foto de perfil"
+              onChange={(event) => {
+                const file = event.currentTarget.files?.[0];
+                if (file) handleAvatar(file);
+                event.currentTarget.value = '';
+              }}
+            />
+          </div>
+
+          <div className="profile-identity-copy">
+            <h2>{user.fullName || 'Usuario'}</h2>
+            <p>{user.email}</p>
+            <div className="profile-identity-tags">
+              <Pill color="blue"><ShieldCheck size={12} /> {roleLabels[user.role]}</Pill>
+              {user.tenant ? <span className="profile-tenant-tag"><Building2 size={12} /> {user.tenant.name}</span> : null}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <div className="profile-details-grid">
+        <Card title="Datos de la cuenta" subtitle="Información asociada a tu usuario" className="profile-card">
+          <div className="profile-detail-list">
+            {accountDetails.map(({ label, value, icon: Icon }) => (
+              <div className="profile-detail" key={label}>
+                <span className="profile-detail-icon"><Icon size={16} /></span>
+                <div className="profile-detail-copy">
+                  <span>{label}</span>
+                  <strong title={value}>{value}</strong>
+                </div>
               </div>
             ))}
           </div>
         </Card>
-      </div>
+
+        <Card
+          title="Espacio de trabajo"
+          subtitle={user.tenant ? 'Organización vinculada a tu cuenta' : 'Información de acceso a la plataforma'}
+          className="profile-card"
+        >
+          {user.tenant ? (
+            <div className="profile-workspace">
+              <span className="profile-workspace-icon"><Building2 size={21} /></span>
+              <div className="profile-workspace-main">
+                <strong>{user.tenant.name}</strong>
+                <span>{user.tenant.slug}</span>
+              </div>
+              <Pill color="green">{user.tenant.currency}</Pill>
+            </div>
+          ) : (
+            <EmptyState
+              title="Cuenta de plataforma"
+              description="Esta cuenta no está asociada a un espacio de trabajo."
+            />
+          )}
+
+          <div className="profile-access-note">
+            <ShieldCheck size={16} />
+            <span>Tu rol actual es <strong>{roleLabels[user.role]}</strong>. El acceso a las funciones depende de los permisos asignados.</span>
+          </div>
+        </Card>
       </div>
     </>
   );
