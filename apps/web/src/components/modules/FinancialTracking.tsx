@@ -3,8 +3,9 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Banknote, Plus, Wallet } from 'lucide-react';
-import { api } from '@/lib/api';
+import { api, type AuthUser } from '@/lib/api';
 import { formatDate, formatMoney, formatNumber } from '@/lib/format';
+import { AMERICAN_CURRENCIES } from '@sr/shared';
 import { useToast } from '../Providers';
 import { Card, EmptyState, Field, LoadingState, Modal, Pill } from '../ui';
 
@@ -23,7 +24,7 @@ type FinanceSummary = {
   payments: { received: number; pending: number; entries: number };
   expenses: { total: number; paid: number; pending: number; byCategory: Record<string, number> };
   netProfit: number;
-  capital: { opening: number; asOf: string | null; available: number };
+  capital: { opening: number; openingCurrency: string; openingIncluded: boolean; asOf: string | null; available: number };
   transactions: Array<{
     id: string;
     type: string;
@@ -106,12 +107,15 @@ const genderLabels: Record<string, string> = {
 export function FinancialTracking({ days }: { days: number }) {
   const { notify } = useToast();
   const queryClient = useQueryClient();
+  const me = useQuery({ queryKey: ['me'], queryFn: () => api.get<AuthUser>('/auth/me') });
   const [entryOpen, setEntryOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [reportCurrencyOverride, setReportCurrencyOverride] = useState<string | null>(null);
   const [entry, setEntry] = useState({
     type: 'expense',
     category: 'other',
     amount: '',
+    currency: '',
     status: 'paid',
     saleId: '',
     adCampaignId: '',
@@ -119,10 +123,12 @@ export function FinancialTracking({ days }: { days: number }) {
     date: today(),
   });
   const [settings, setSettings] = useState({ openingCapital: '', asOf: today() });
+  const reportCurrency = reportCurrencyOverride ?? me.data?.preferredCurrency ?? 'BOB';
+  const entryCurrency = entry.currency || me.data?.preferredCurrency || 'BOB';
 
   const summary = useQuery({
-    queryKey: ['finance', 'summary', days],
-    queryFn: () => api.get<FinanceSummary>(`/finance/summary?days=${days}`),
+    queryKey: ['finance', 'summary', days, reportCurrency],
+    queryFn: () => api.get<FinanceSummary>(`/finance/summary?days=${days}&currency=${reportCurrency}`),
   });
   const options = useQuery({
     queryKey: ['finance', 'options'],
@@ -166,7 +172,7 @@ export function FinancialTracking({ days }: { days: number }) {
       type: entry.type,
       category: entry.type === 'income' ? 'sale_payment' : entry.category,
       amount: Number(entry.amount),
-      currency: 'BOB',
+      currency: entryCurrency,
       status: entry.status,
       saleId: entry.saleId || undefined,
       adCampaignId: entry.adCampaignId || undefined,
@@ -175,7 +181,7 @@ export function FinancialTracking({ days }: { days: number }) {
     }),
     onSuccess: () => {
       setEntryOpen(false);
-      setEntry({ type: 'expense', category: 'other', amount: '', status: 'paid', saleId: '', adCampaignId: '', note: '', date: today() });
+      setEntry({ type: 'expense', category: 'other', amount: '', currency: '', status: 'paid', saleId: '', adCampaignId: '', note: '', date: today() });
       notify('Movimiento financiero registrado', 'success');
       refresh();
     },
@@ -233,7 +239,7 @@ export function FinancialTracking({ days }: { days: number }) {
     <>
       <Card
         title="Finanzas y ventas"
-        subtitle="Utilidad neta = cobros recibidos − egresos registrados − inversión de Meta Ads cuando la moneda coincide."
+        subtitle="Los importes se muestran por moneda, sin conversiones automáticas."
         action={
           <div style={{ display: 'flex', gap: 7 }}>
             <button className="btn btn-sm" type="button" onClick={openSettings}><Wallet size={13} /> Saldo inicial</button>
@@ -241,6 +247,17 @@ export function FinancialTracking({ days }: { days: number }) {
           </div>
         }
       >
+        <div className="finance-currency-filter">
+          <div>
+            <strong>Moneda del informe</strong>
+            <span>Solo incluye registros en la moneda seleccionada.</span>
+          </div>
+          <select className="select" aria-label="Moneda del informe" value={reportCurrency} onChange={(event) => setReportCurrencyOverride(event.target.value)}>
+            {AMERICAN_CURRENCIES.map((currency) => (
+              <option key={currency.code} value={currency.code}>{currency.code} · {currency.name}</option>
+            ))}
+          </select>
+        </div>
         <div className="grid-stats">
           <Metric label="VENTAS REGISTRADAS" value={formatMoney(data.sales.revenue, data.currency)} foot={`${formatNumber(data.sales.count)} ventas`} />
           <Metric label="PAGOS RECIBIDOS" value={formatMoney(data.payments.received, data.currency)} foot={`${formatMoney(data.payments.pending, data.currency)} pendientes`} />
@@ -250,7 +267,13 @@ export function FinancialTracking({ days }: { days: number }) {
             : adInsights.data
               ? `Meta Ads no sumado: moneda ${adInsights.data.currency} distinta a ${data.currency}`
               : 'Cobros recibidos menos egresos registrados; Meta Ads no disponible'} />
-          <Metric label="CAPITAL DISPONIBLE" value={formatMoney(data.capital.available, data.currency)} foot={`Saldo inicial: ${formatMoney(data.capital.opening, data.currency)}`} />
+          <Metric
+            label="CAPITAL DISPONIBLE"
+            value={formatMoney(data.capital.available, data.currency)}
+            foot={data.capital.openingIncluded
+              ? `Saldo inicial: ${formatMoney(data.capital.opening, data.capital.openingCurrency)}`
+              : `Saldo inicial: ${formatMoney(data.capital.opening, data.capital.openingCurrency)} (no incluido: moneda distinta)`}
+          />
         </div>
 
         <div className="grid-2" style={{ marginTop: 14 }}>
@@ -421,7 +444,7 @@ export function FinancialTracking({ days }: { days: number }) {
       </Card>
 
       {entryOpen ? (
-        <Modal title="Registrar movimiento" subtitle="Los importes se guardan en Bolivianos (BOB)." onClose={() => setEntryOpen(false)}>
+        <Modal title="Registrar movimiento" subtitle={`Se guardará en ${entryCurrency}; no se aplican conversiones automáticas.`} onClose={() => setEntryOpen(false)}>
           <form className="form-grid" onSubmit={(event) => { event.preventDefault(); createTransaction.mutate(); }}>
             <Field label="Movimiento">
               <select className="select" value={entry.type} onChange={(event) => setEntry({
@@ -443,7 +466,14 @@ export function FinancialTracking({ days }: { days: number }) {
                 </select>
               </Field>
             ) : <Field label="Categoría"><input className="input" value="Pago de venta" readOnly /></Field>}
-            <Field label="Monto (Bs) *">
+            <Field label="Moneda">
+              <select className="select" value={entryCurrency} onChange={(event) => setEntry({ ...entry, currency: event.target.value })}>
+                {AMERICAN_CURRENCIES.map((currency) => (
+                  <option key={currency.code} value={currency.code}>{currency.code} · {currency.name}</option>
+                ))}
+              </select>
+            </Field>
+            <Field label={`Monto (${entryCurrency}) *`}>
               <input className="input" type="number" min="0.01" step="0.01" required value={entry.amount} onChange={(event) => setEntry({ ...entry, amount: event.target.value })} />
             </Field>
             <Field label="Estado">
@@ -492,9 +522,9 @@ export function FinancialTracking({ days }: { days: number }) {
       ) : null}
 
       {settingsOpen ? (
-        <Modal title="Saldo inicial" subtitle="Define el saldo disponible a una fecha de inicio. Solo se sumarán movimientos posteriores." onClose={() => setSettingsOpen(false)}>
+        <Modal title="Saldo inicial de empresa" subtitle="Este saldo se registra en BOB y solo se incluye en informes de esa moneda." onClose={() => setSettingsOpen(false)}>
           <form className="form-grid" onSubmit={(event) => { event.preventDefault(); saveSettings.mutate(); }}>
-            <Field label="Capital inicial (Bs)">
+            <Field label="Capital inicial (BOB)">
               <input className="input" type="number" min="0" step="0.01" required value={settings.openingCapital} onChange={(event) => setSettings({ ...settings, openingCapital: event.target.value })} />
             </Field>
             <Field label="Fecha base">

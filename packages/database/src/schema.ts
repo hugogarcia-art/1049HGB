@@ -52,6 +52,8 @@ export const users = pgTable(
     email: text('email').notNull(),
     fullName: text('full_name').notNull(),
     passwordHash: text('password_hash').notNull(),
+    preferredCountry: text('preferred_country').notNull().default('BO'),
+    preferredCurrency: text('preferred_currency').notNull().default('BOB'),
     isSuperAdmin: boolean('is_super_admin').notNull().default(false),
     status: text('status').notNull().default('active'),
     lastLoginAt: timestamp('last_login_at', { withTimezone: true }),

@@ -1825,3 +1825,240 @@ body::before {
   }
 }
 
+.settings-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr);
+  gap: 16px;
+}
+
+.settings-card {
+  min-width: 0;
+  padding: 18px;
+}
+
+.settings-security-card {
+  grid-column: 1 / -1;
+}
+
+.settings-preferences {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.settings-card-intro {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.settings-card-intro strong {
+  display: block;
+  font-size: 13px;
+}
+
+.settings-card-intro p {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.55;
+}
+
+.settings-icon,
+.settings-status-icon {
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--border-soft);
+  border-radius: 12px;
+  color: #93c5fd;
+  background: rgba(59, 130, 246, 0.1);
+}
+
+.settings-locale-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.settings-locale-fields .field {
+  min-width: 0;
+}
+
+.settings-preference-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 11px 12px;
+  border: 1px solid var(--border-soft);
+  border-radius: 12px;
+  color: var(--muted);
+  background: var(--glass);
+  font-size: 10px;
+  line-height: 1.55;
+}
+
+.settings-preference-note svg {
+  flex: 0 0 auto;
+  margin-top: 1px;
+  color: #60a5fa;
+}
+
+.settings-save-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.settings-saved-state {
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.settings-company-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.settings-company-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding: 11px 12px;
+  border: 1px solid var(--border-soft);
+  border-radius: 12px;
+  background: var(--glass);
+}
+
+.settings-company-row span {
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.settings-company-row strong {
+  overflow-wrap: anywhere;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.settings-security-card {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.settings-security-card > .card-head,
+.settings-security-note {
+  grid-column: 1 / -1;
+}
+
+.settings-status-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 11px 12px;
+  border: 1px solid var(--border-soft);
+  border-radius: 13px;
+  background: var(--glass);
+}
+
+.settings-status-icon {
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  color: #fbbf24;
+  background: rgba(245, 158, 11, 0.1);
+}
+
+.settings-status-icon.is-ok {
+  color: #4ade80;
+  background: rgba(34, 197, 94, 0.1);
+}
+
+.settings-status-label {
+  flex: 1;
+  min-width: 0;
+  font-size: 11px;
+}
+
+.settings-security-note {
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 1.5;
+}
+
+.finance-currency-filter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 14px;
+  padding: 11px 13px;
+  border: 1px solid var(--border-soft);
+  border-radius: 13px;
+  background: var(--glass);
+}
+
+.finance-currency-filter > div {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.finance-currency-filter strong {
+  font-size: 11px;
+}
+
+.finance-currency-filter span {
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.finance-currency-filter .select {
+  width: min(100%, 290px);
+}
+
+@media (max-width: 860px) {
+  .settings-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .settings-security-card {
+    grid-column: auto;
+  }
+}
+
+@media (max-width: 560px) {
+  .settings-card {
+    padding: 15px;
+  }
+
+  .settings-locale-fields,
+  .settings-company-list,
+  .settings-security-card {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .settings-security-card > .card-head,
+  .settings-security-note {
+    grid-column: auto;
+  }
+
+  .settings-save-row,
+  .finance-currency-filter {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .settings-save-row .btn,
+  .finance-currency-filter .select {
+    width: 100%;
+  }
+}
+

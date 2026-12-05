@@ -1,5 +1,5 @@
 import { Body, Controller, Get, Post, Put, Query, UseGuards } from '@nestjs/common';
-import { financialSettingsSchema, financialTransactionSchema } from '@sr/shared';
+import { financialSettingsSchema, financialTransactionSchema, localCurrencySchema } from '@sr/shared';
 import { AuthGuard, CurrentUser, requireTenant, RolesGuard, type AuthUser } from '../auth/guards';
 import { FinanceService } from './finance.service';
 
@@ -9,8 +9,12 @@ export class FinanceController {
   constructor(private readonly finance: FinanceService) {}
 
   @Get('summary')
-  summary(@CurrentUser() user: AuthUser, @Query('days') days?: string) {
-    return this.finance.summary(requireTenant(user), days ? Number(days) : 30);
+  summary(@CurrentUser() user: AuthUser, @Query('days') days?: string, @Query('currency') currency?: string) {
+    return this.finance.summary(
+      requireTenant(user),
+      days ? Number(days) : 30,
+      localCurrencySchema.parse(currency ?? 'BOB'),
+    );
   }
 
   @Get('transactions')

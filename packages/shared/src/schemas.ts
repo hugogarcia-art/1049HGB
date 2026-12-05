@@ -10,6 +10,7 @@ import {
   FINANCIAL_TRANSACTION_TYPES,
   ROLES,
 } from './constants';
+import { AMERICAN_COUNTRY_CODES, AMERICAN_CURRENCY_CODES } from './locale';
 
 export const loginSchema = z.object({
   identifier: z.string().min(1).max(255),
@@ -20,6 +21,13 @@ export const oauthEmailVerificationSchema = z.object({
   challengeId: z.string().uuid(),
   code: z.string().regex(/^[0-9]{6}$/),
 });
+
+export const userLocalePreferencesSchema = z.object({
+  preferredCountry: z.enum(AMERICAN_COUNTRY_CODES),
+  preferredCurrency: z.enum(AMERICAN_CURRENCY_CODES),
+});
+
+export const localCurrencySchema = z.enum(AMERICAN_CURRENCY_CODES);
 
 export const registerSchema = z.object({
   companyName: z.string().min(2).max(120),
@@ -66,7 +74,7 @@ export const financialTransactionSchema = z.object({
   type: z.enum(FINANCIAL_TRANSACTION_TYPES),
   category: z.enum(FINANCIAL_TRANSACTION_CATEGORIES),
   amount: z.number().positive().max(999_999_999),
-  currency: z.literal('BOB').default('BOB'),
+  currency: z.enum(AMERICAN_CURRENCY_CODES).default('BOB'),
   status: z.enum(FINANCIAL_TRANSACTION_STATUSES).default('paid'),
   contactId: z.uuid().optional(),
   saleId: z.uuid().optional(),

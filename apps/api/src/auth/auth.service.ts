@@ -1,4 +1,4 @@
-import { Injectable, ConflictException, UnauthorizedException } from '@nestjs/common';
+import { Injectable, ConflictException, NotFoundException, UnauthorizedException } from '@nestjs/common';
 import { and, eq } from 'drizzle-orm';
 import bcrypt from 'bcryptjs';
 import {
@@ -153,7 +153,28 @@ export class AuthService {
         const [t] = await tx.select().from(tenants).where(eq(tenants.id, row.tenantId)).limit(1);
         if (t) tenant = { id: t.id, name: t.name, slug: t.slug, currency: t.currency };
       }
-      return { ...user, fullName: row?.fullName ?? user.email, tenant };
+      return {
+        ...user,
+        fullName: row?.fullName ?? user.email,
+        preferredCountry: row?.preferredCountry ?? 'BO',
+        preferredCurrency: row?.preferredCurrency ?? 'BOB',
+        tenant,
+      };
+    });
+  }
+
+  async updatePreferences(userId: string, preferences: { preferredCountry: string; preferredCurrency: string }) {
+    return withPlatform(async (tx) => {
+      const [updated] = await tx
+        .update(users)
+        .set({ ...preferences, updatedAt: new Date() })
+        .where(eq(users.id, userId))
+        .returning({
+          preferredCountry: users.preferredCountry,
+          preferredCurrency: users.preferredCurrency,
+        });
+      if (!updated) throw new NotFoundException('Usuario no encontrado');
+      return updated;
     });
   }
 }

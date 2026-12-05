@@ -8,12 +8,15 @@ import {
   sales,
   withTenant,
 } from '@sr/database';
+import { AMERICAN_CURRENCY_CODES } from '@sr/shared';
+
+type CurrencyCode = typeof AMERICAN_CURRENCY_CODES[number];
 
 type TransactionInput = {
   type: 'income' | 'expense';
   category: 'sale_payment' | 'product_cost' | 'shipping' | 'advertising' | 'other';
   amount: number;
-  currency: 'BOB';
+  currency: CurrencyCode;
   status: 'pending' | 'paid';
   contactId?: string;
   saleId?: string;
@@ -24,7 +27,7 @@ type TransactionInput = {
 
 @Injectable()
 export class FinanceService {
-  async summary(tenantId: string, requestedDays = 30) {
+  async summary(tenantId: string, requestedDays = 30, currency: CurrencyCode = 'BOB') {
     const days = Math.min(365, Math.max(1, Math.floor(requestedDays)));
     const since = new Date(Date.now() - days * 86_400_000);
 
@@ -45,11 +48,11 @@ export class FinanceService {
         })
         .from(sales)
         .leftJoin(contacts, and(eq(contacts.id, sales.contactId), eq(contacts.tenantId, tenantId)))
-        .where(eq(sales.tenantId, tenantId));
+        .where(and(eq(sales.tenantId, tenantId), eq(sales.currency, currency)));
       const transactions = await tx
         .select()
         .from(financialTransactions)
-        .where(eq(financialTransactions.tenantId, tenantId));
+        .where(and(eq(financialTransactions.tenantId, tenantId), eq(financialTransactions.currency, currency)));
 
       const periodSales = salesRows.filter((sale: any) => new Date(sale.soldAt).getTime() >= since.getTime());
       const periodTransactions = transactions.filter((entry: any) => new Date(entry.occurredAt).getTime() >= since.getTime());
@@ -64,6 +67,9 @@ export class FinanceService {
       const capitalTransactions = transactions.filter((entry: any) => new Date(entry.occurredAt).getTime() >= capitalSince);
       const capitalIn = sum(capitalTransactions.filter((entry: any) => entry.type === 'income' && entry.status === 'paid'));
       const capitalOut = sum(capitalTransactions.filter((entry: any) => entry.type === 'expense' && entry.status === 'paid'));
+      const openingCurrency = settings?.currency ?? 'BOB';
+      const openingIncluded = openingCurrency.toUpperCase() === currency;
+      const openingCapital = Number(settings?.openingCapital ?? 0);
 
       const expensesByCategory = Object.fromEntries(
         ['product_cost', 'shipping', 'advertising', 'other'].map((category) => [
@@ -110,7 +116,7 @@ export class FinanceService {
           .sort((a, b) => b.revenue - a.revenue);
 
       return {
-        currency: settings?.currency ?? 'BOB',
+        currency,
         periodDays: days,
         sales: {
           count: periodSales.length,
@@ -137,9 +143,11 @@ export class FinanceService {
         },
         netProfit: round(received - expensesTotal),
         capital: {
-          opening: Number(settings?.openingCapital ?? 0),
+          opening: openingCapital,
+          openingCurrency,
+          openingIncluded,
           asOf: settings?.asOf ?? null,
-          available: round(Number(settings?.openingCapital ?? 0) + capitalIn - capitalOut),
+          available: round((openingIncluded ? openingCapital : 0) + capitalIn - capitalOut),
         },
         transactions: periodTransactions
           .slice()

@@ -74,6 +74,8 @@ export interface AuthUser {
   role: 'superadmin' | 'admin' | 'supervisor' | 'agent';
   isSuperAdmin: boolean;
   fullName: string;
+  preferredCountry: string;
+  preferredCurrency: string;
   tenant: { id: string; name: string; slug: string; currency: string } | null;
 }
 

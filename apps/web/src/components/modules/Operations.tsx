@@ -10,7 +10,9 @@ import {
   Download,
   FileText,
   FolderOpen,
+  Globe2,
   Image as ImageIcon,
+  MapPin,
   MessageCircle,
   RefreshCw,
   Send,
@@ -23,6 +25,7 @@ import {
 } from 'lucide-react';
 import { api, type AuthUser } from '@/lib/api';
 import { bytes, formatDate, formatMoney, formatNumber, STORAGE_MAX_LABEL, WHATSAPP_LIMITS } from '@/lib/format';
+import { AMERICAN_COUNTRIES, AMERICAN_CURRENCIES } from '@sr/shared';
 import { useToast } from '../Providers';
 import { Bar, Card, EmptyState, Field, LoadingState, Modal, Notice, PageHeading, Pill } from '../ui';
 
@@ -573,50 +576,144 @@ export function TeamModule() {
 /* ----------------------------- Configuración ---------------------------- */
 
 export function SettingsModule() {
+  const { notify } = useToast();
+  const queryClient = useQueryClient();
   const me = useQuery({ queryKey: ['me'], queryFn: () => api.get<AuthUser>('/auth/me') });
   const status = useQuery({ queryKey: ['whatsapp-status'], queryFn: () => api.get<WaStatus>('/whatsapp/status') });
+  const [preferredCountry, setPreferredCountry] = useState('BO');
+  const [preferredCurrency, setPreferredCurrency] = useState('BOB');
+
+  useEffect(() => {
+    if (!me.data) return;
+    setPreferredCountry(me.data.preferredCountry);
+    setPreferredCurrency(me.data.preferredCurrency);
+  }, [me.data?.preferredCountry, me.data?.preferredCurrency]);
+
+  const savePreferences = useMutation({
+    mutationFn: () => api.put<{ preferredCountry: string; preferredCurrency: string }>('/auth/preferences', {
+      preferredCountry,
+      preferredCurrency,
+    }),
+    onSuccess: (preferences) => {
+      queryClient.setQueryData<AuthUser>(['me'], (current) => current ? { ...current, ...preferences } : current);
+      notify('Preferencias guardadas', 'success');
+    },
+    onError: (error: Error) => notify(error.message, 'error'),
+  });
+
+  const preferencesChanged = Boolean(me.data && (
+    preferredCountry !== me.data.preferredCountry || preferredCurrency !== me.data.preferredCurrency
+  ));
 
   if (me.isLoading) return <LoadingState />;
 
   return (
     <>
-      <PageHeading eyebrow="Espacio de trabajo" title="Configuración" description="Datos reales de tu empresa y estado de la integración. No hay ajustes decorativos." />
-      <div className="grid-2">
-        <Card title="Datos de la empresa" subtitle="Información registrada en la plataforma">
+      <PageHeading eyebrow="Espacio de trabajo" title="Configuración" description="Personaliza tu ubicación y moneda, y consulta la información de tu empresa." />
+      <div className="settings-grid">
+        <Card title="Preferencias regionales" subtitle="Configuración personal de tu cuenta" className="settings-card">
           {me.data ? (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 11 }}>
+            <form
+              className="settings-preferences"
+              onSubmit={(event) => {
+                event.preventDefault();
+                savePreferences.mutate();
+              }}
+            >
+              <div className="settings-card-intro">
+                <span className="settings-icon"><Globe2 size={18} /></span>
+                <div>
+                  <strong>Tu región, a tu manera</strong>
+                  <p>El país y la moneda son preferencias individuales; no cambian la configuración de otros usuarios.</p>
+                </div>
+              </div>
+              <div className="settings-locale-fields">
+                <Field label="País">
+                  <select
+                    className="select"
+                    value={preferredCountry}
+                    onChange={(event) => {
+                      const country = AMERICAN_COUNTRIES.find((item) => item.code === event.target.value);
+                      if (!country) return;
+                      setPreferredCountry(country.code);
+                      setPreferredCurrency(country.defaultCurrency);
+                    }}
+                  >
+                    {['Norteamérica', 'Centroamérica', 'Caribe', 'Sudamérica'].map((region) => (
+                      <optgroup key={region} label={region}>
+                        {AMERICAN_COUNTRIES.filter((country) => country.region === region).map((country) => (
+                          <option key={country.code} value={country.code}>{country.name}</option>
+                        ))}
+                      </optgroup>
+                    ))}
+                  </select>
+                </Field>
+                <Field label="Moneda local">
+                  <select className="select" value={preferredCurrency} onChange={(event) => setPreferredCurrency(event.target.value)}>
+                    {AMERICAN_CURRENCIES.map((currency) => (
+                      <option key={currency.code} value={currency.code}>{currency.code} · {currency.name}</option>
+                    ))}
+                  </select>
+                </Field>
+              </div>
+              <div className="settings-preference-note">
+                <MapPin size={14} />
+                <span>La moneda se usa como valor predeterminado para tus nuevos movimientos. Los reportes separan monedas y no hacen conversiones automáticas.</span>
+              </div>
+              <div className="settings-save-row">
+                <span className="settings-saved-state">
+                  {preferencesChanged ? 'Tienes cambios sin guardar' : 'Preferencias guardadas'}
+                </span>
+                <button className="btn btn-primary" type="submit" disabled={!preferencesChanged || savePreferences.isPending}>
+                  <Check size={14} /> {savePreferences.isPending ? 'Guardando…' : 'Guardar preferencias'}
+                </button>
+              </div>
+            </form>
+          ) : (
+            <Notice>{me.error instanceof Error ? me.error.message : 'No se pudo cargar tu cuenta.'}</Notice>
+          )}
+        </Card>
+
+        <Card title="Datos de la empresa" subtitle="Información de tu espacio de trabajo" className="settings-card">
+          {me.data ? (
+            <div className="settings-company-list">
               {[
-                ['Empresa', me.data.tenant?.name ?? '—'],
-                ['Identificador', me.data.tenant?.slug ?? '—'],
-                ['Moneda', me.data.tenant?.currency ?? '—'],
-                ['Administrador', me.data.fullName],
-                ['Correo', me.data.email],
-                ['Rol', me.data.role],
-              ].map(([label, value]) => (
-                <div key={label} style={{ display: 'flex', justifyContent: 'space-between', gap: 12, borderBottom: '1px solid var(--border-soft)', paddingBottom: 8 }}>
-                  <span style={{ fontSize: 11, color: 'var(--muted)' }}>{label}</span>
-                  <strong style={{ fontSize: 11, textAlign: 'right' }}>{value}</strong>
+                { label: 'Empresa', value: me.data.tenant?.name ?? 'Sin espacio de trabajo' },
+                { label: 'Identificador', value: me.data.tenant?.slug ?? '—' },
+                { label: 'Moneda de empresa', value: me.data.tenant?.currency ?? '—' },
+                { label: 'Usuario', value: me.data.fullName },
+                { label: 'Correo', value: me.data.email },
+                { label: 'Rol', value: me.data.role },
+              ].map((item) => (
+                <div key={item.label} className="settings-company-row">
+                  <span>{item.label}</span>
+                  <strong>{item.value}</strong>
                 </div>
               ))}
             </div>
           ) : <Notice>No se pudo cargar la información del espacio de trabajo.</Notice>}
         </Card>
 
-        <Card title="Integración y seguridad" subtitle="Configuración del servidor">
+        <Card title="Integración y seguridad" subtitle="Estado actual de la plataforma" className="settings-card settings-security-card">
           {[
-            { icon: ShieldCheck, label: 'Multiempresa (RLS)', value: 'Activo', ok: true },
-            { icon: MessageCircle, label: 'WhatsApp Cloud API', value: status.data?.connected ? 'Conectado' : 'Sin conectar', ok: Boolean(status.data?.connected) },
+            { icon: ShieldCheck, label: 'Aislamiento de empresa', value: 'Activo', ok: true },
+            {
+              icon: MessageCircle,
+              label: 'WhatsApp Cloud API',
+              value: status.isLoading ? 'Verificando' : status.isError ? 'No disponible' : status.data?.connected ? 'Conectado' : 'Sin conectar',
+              ok: Boolean(status.data?.connected),
+            },
             { icon: Settings, label: 'Cifrado de tokens', value: 'AES-256-GCM', ok: true },
             { icon: CreditCard, label: 'Almacenamiento máximo', value: `${STORAGE_MAX_LABEL} por archivo`, ok: true },
           ].map((item) => (
-            <div key={item.label} className="glass-subtle" style={{ padding: 11, marginBottom: 8, display: 'flex', gap: 9, alignItems: 'center' }}>
-              <item.icon size={15} style={{ color: item.ok ? '#22c55e' : '#f59e0b' }} />
-              <span style={{ fontSize: 11, flex: 1 }}>{item.label}</span>
+            <div key={item.label} className="settings-status-card">
+              <span className={`settings-status-icon${item.ok ? ' is-ok' : ''}`}><item.icon size={16} /></span>
+              <span className="settings-status-label">{item.label}</span>
               <Pill color={item.ok ? 'green' : 'orange'}>{item.value}</Pill>
             </div>
           ))}
-          <div className="field-help" style={{ marginTop: 12 }}>
-            Las credenciales de Meta nunca se muestran en la interfaz. Para modificar la configuración del servidor actualiza el archivo <code>.env</code> y reinicia la API.
+          <div className="settings-security-note">
+            Las credenciales de Meta no se muestran aquí. La configuración de servidor se administra de forma segura fuera de esta pantalla.
           </div>
         </Card>
       </div>

@@ -8,6 +8,7 @@ import {
   NotFoundException,
   Param,
   Post,
+  Put,
   Query,
   Req,
   Res,
@@ -17,7 +18,7 @@ import {
 } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { randomBytes, timingSafeEqual } from 'node:crypto';
-import { oauthEmailVerificationSchema } from '@sr/shared';
+import { oauthEmailVerificationSchema, userLocalePreferencesSchema } from '@sr/shared';
 import { AuthService } from './auth.service';
 import { OAuthAuthService, type OAuthProvider } from './oauth-auth.service';
 import { CurrentUser, AuthGuard, type AuthUser } from './guards';
@@ -161,6 +162,12 @@ export class AuthController {
   @UseGuards(AuthGuard)
   async me(@CurrentUser() user: AuthUser) {
     return this.auth.me(user);
+  }
+
+  @Put('preferences')
+  @UseGuards(AuthGuard)
+  updatePreferences(@CurrentUser() user: AuthUser, @Body() body: unknown) {
+    return this.auth.updatePreferences(user.id, userLocalePreferencesSchema.parse(body));
   }
 
   private oauthProvider(provider: string): OAuthProvider {
