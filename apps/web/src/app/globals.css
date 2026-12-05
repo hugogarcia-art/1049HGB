@@ -18,6 +18,10 @@
   --red: #ef4444;
   --shadow: 0 12px 32px rgba(2, 6, 23, 0.24);
   --radius: 14px;
+  --motion-fast: 140ms;
+  --motion-standard: 180ms;
+  --motion-enter: 320ms;
+  --ease-standard: cubic-bezier(0.2, 0.8, 0.2, 1);
   color-scheme: dark;
 }
 .input:disabled,
@@ -161,7 +165,7 @@ body::before {
   background: var(--glass);
   color: var(--text);
   cursor: pointer;
-  transition: transform 160ms ease, background 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
+  transition: transform var(--motion-standard) var(--ease-standard), background var(--motion-standard) ease, border-color var(--motion-standard) ease, box-shadow var(--motion-standard) ease;
   white-space: nowrap;
 }
 .btn:hover:not(:disabled) {
@@ -204,7 +208,7 @@ body::before {
   padding: 10px 12px;
   font-size: 13px;
   outline: none;
-  transition: border-color 160ms ease, box-shadow 160ms ease;
+  transition: border-color var(--motion-standard) ease, box-shadow var(--motion-standard) ease;
 }
 .input:focus,
 .select:focus,
@@ -334,13 +338,6 @@ body::before {
 }
 .animate-in {
   animation: fadeUp 260ms ease both;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
-    animation-duration: 0.01ms !important;
-    transition-duration: 0.01ms !important;
-  }
 }
 
 @media (max-width: 1024px) {
@@ -750,8 +747,8 @@ body::before {
   padding: 90px 24px 60px;
   text-align: center;
   opacity: 0;
-  transform: translateY(24px);
-  transition: opacity 700ms ease, transform 700ms ease;
+  transform: translateY(12px);
+  transition: opacity var(--motion-enter) var(--ease-standard), transform var(--motion-enter) var(--ease-standard);
 }
 
 .landing-hero.is-visible {
@@ -818,8 +815,8 @@ body::before {
   margin: 0 auto;
   padding: 60px 24px;
   opacity: 0;
-  transform: translateY(24px);
-  transition: opacity 700ms ease, transform 700ms ease;
+  transform: translateY(12px);
+  transition: opacity var(--motion-enter) var(--ease-standard), transform var(--motion-enter) var(--ease-standard);
 }
 
 .landing-benefits.is-visible {
@@ -849,14 +846,11 @@ body::before {
   backdrop-filter: blur(18px);
   -webkit-backdrop-filter: blur(18px);
   box-shadow: var(--shadow);
-  opacity: 0;
-  transform: translateY(16px);
-  animation: fadeUp 600ms ease forwards;
-  transition: transform 200ms ease, border-color 200ms ease;
+  transition: transform var(--motion-standard) var(--ease-standard), border-color var(--motion-standard) ease;
 }
 
 .landing-card:hover {
-  transform: translateY(-4px);
+  transform: translateY(-2px);
   border-color: rgba(59,130,246,0.4);
 }
 
@@ -889,8 +883,8 @@ body::before {
   margin: 0 auto;
   padding: 60px 24px 80px;
   opacity: 0;
-  transform: translateY(24px);
-  transition: opacity 700ms ease, transform 700ms ease;
+  transform: translateY(12px);
+  transition: opacity var(--motion-enter) var(--ease-standard), transform var(--motion-enter) var(--ease-standard);
 }
 
 .landing-cta-final.is-visible {
@@ -934,8 +928,8 @@ body::before {
   margin: 0 auto;
   padding: 60px 24px;
   opacity: 0;
-  transform: translateY(24px);
-  transition: opacity 700ms ease, transform 700ms ease;
+  transform: translateY(12px);
+  transition: opacity var(--motion-enter) var(--ease-standard), transform var(--motion-enter) var(--ease-standard);
 }
 
 .landing-pricing.is-visible {
@@ -962,12 +956,12 @@ body::before {
   display: flex;
   flex-direction: column;
   gap: 14px;
-  transition: transform 200ms ease, border-color 200ms ease;
+  transition: transform var(--motion-standard) var(--ease-standard), border-color var(--motion-standard) ease;
   overflow: visible;
 }
 
 .landing-price-card:hover {
-  transform: translateY(-4px);
+  transform: translateY(-2px);
 }
 
 .landing-price-card {
@@ -983,7 +977,7 @@ body::before {
 }
 
 .landing-price-card.featured:hover {
-  transform: translateY(-6px);
+  transform: translateY(-2px);
   box-shadow: 0 24px 56px rgba(37,99,235,0.22);
 }
 
@@ -1049,120 +1043,6 @@ body::before {
 }
 
 /* ------------------------------------------------------------------ */
-/* Premium card & animaciones extra                                   */
-/* ------------------------------------------------------------------ */
-
-.landing-price-card.premium {
-  position: relative;
-  border-color: rgba(139,92,246,0.6);
-  background: linear-gradient(160deg, rgba(139,92,246,0.18), rgba(59,130,246,0.12), rgba(34,197,94,0.06));
-  box-shadow: 0 24px 70px rgba(139,92,246,0.35);
-  transform: scale(1.05);
-  overflow: hidden;
-}
-
-.landing-price-card.premium::before {
-  content: '';
-  position: absolute;
-  inset: -2px;
-  border-radius: 22px;
-  background: linear-gradient(120deg, #3b82f6, #8b5cf6, #22c55e, #3b82f6);
-  background-size: 300% 300%;
-  z-index: -1;
-  animation: gradientBorder 6s ease infinite;
-  opacity: 0.7;
-}
-
-@keyframes gradientBorder {
-  0% { background-position: 0% 50%; }
-  50% { background-position: 100% 50%; }
-  100% { background-position: 0% 50%; }
-}
-
-.landing-price-card.premium:hover {
-  transform: scale(1.07) translateY(-6px);
-  box-shadow: 0 30px 80px rgba(139,92,246,0.5);
-}
-
-.landing-price-ribbon {
-  position: absolute;
-  top: 14px;
-  right: 14px;
-  background: linear-gradient(135deg, #3b82f6, #2563eb);
-  color: #fff;
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: 0.1em;
-  padding: 6px 12px;
-  border-radius: 8px;
-  box-shadow: 0 4px 14px rgba(37,99,235,0.25);
-  z-index: 3;
-  white-space: nowrap;
-}
-
-.landing-price-card {
-  animation: cardFloat 0.8s ease both;
-}
-
-@keyframes cardFloat {
-  from { opacity: 0; transform: translateY(24px) scale(0.96); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
-}
-
-.landing-card {
-  animation: cardFloat 0.7s ease both;
-}
-
-.landing-card-icon {
-  animation: iconFloat 3s ease-in-out infinite;
-}
-
-@keyframes iconFloat {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-4px); }
-}
-
-.landing-hero {
-  animation: heroIn 900ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
-}
-
-@keyframes heroIn {
-  from { opacity: 0; transform: translateY(30px) scale(0.98); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
-}
-
-.landing-title {
-  animation: titleGlow 4s ease-in-out infinite alternate;
-}
-
-@keyframes titleGlow {
-  from { text-shadow: 0 0 0 rgba(59,130,246,0); }
-  to { text-shadow: 0 0 30px rgba(139,92,246,0.35); }
-}
-
-/* Partículas de fondo */
-.landing::before {
-  content: '';
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  background-image:
-    radial-gradient(2px 2px at 20% 30%, rgba(59,130,246,0.6), transparent),
-    radial-gradient(2px 2px at 60% 70%, rgba(139,92,246,0.5), transparent),
-    radial-gradient(1.5px 1.5px at 80% 20%, rgba(34,197,94,0.4), transparent),
-    radial-gradient(1.5px 1.5px at 35% 85%, rgba(245,158,11,0.4), transparent);
-  background-size: 200px 200px;
-  animation: particleDrift 20s linear infinite;
-  opacity: 0.6;
-  pointer-events: none;
-}
-
-@keyframes particleDrift {
-  from { background-position: 0 0, 0 0, 0 0, 0 0; }
-  to { background-position: 200px 200px, -200px 100px, 100px -200px, -100px 200px; }
-}
-
-/* ------------------------------------------------------------------ */
 /* Features grid                                                       */
 /* ------------------------------------------------------------------ */
 
@@ -1171,8 +1051,8 @@ body::before {
   margin: 0 auto;
   padding: 60px 24px;
   opacity: 0;
-  transform: translateY(24px);
-  transition: opacity 700ms ease, transform 700ms ease;
+  transform: translateY(12px);
+  transition: opacity var(--motion-enter) var(--ease-standard), transform var(--motion-enter) var(--ease-standard);
 }
 
 .landing-features.is-visible {
@@ -1197,15 +1077,12 @@ body::before {
   border: 1px solid var(--border-soft);
   font-size: 12px;
   line-height: 1.5;
-  opacity: 0;
-  transform: translateY(10px);
-  animation: fadeUp 500ms ease forwards;
-  transition: border-color 200ms ease, transform 200ms ease;
+  transition: border-color var(--motion-standard) ease, transform var(--motion-standard) var(--ease-standard);
 }
 
 .landing-feature-item:hover {
   border-color: rgba(59,130,246,0.35);
-  transform: translateX(3px);
+  transform: translateX(2px);
 }
 
 /* ------------------------------------------------------------------ */
@@ -1232,8 +1109,8 @@ body::before {
   margin: 0 auto;
   padding: 60px 24px;
   opacity: 0;
-  transform: translateY(24px);
-  transition: opacity 700ms ease, transform 700ms ease;
+  transform: translateY(12px);
+  transition: opacity var(--motion-enter) var(--ease-standard), transform var(--motion-enter) var(--ease-standard);
 }
 
 .landing-steps.is-visible {
@@ -1256,9 +1133,6 @@ body::before {
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
   box-shadow: var(--shadow);
-  opacity: 0;
-  transform: translateY(16px);
-  animation: fadeUp 600ms ease forwards;
 }
 
 .landing-step-number {
@@ -1289,8 +1163,8 @@ body::before {
   margin: 0 auto;
   padding: 60px 24px;
   opacity: 0;
-  transform: translateY(24px);
-  transition: opacity 700ms ease, transform 700ms ease;
+  transform: translateY(12px);
+  transition: opacity var(--motion-enter) var(--ease-standard), transform var(--motion-enter) var(--ease-standard);
 }
 
 .landing-testimonials.is-visible {
@@ -1313,9 +1187,13 @@ body::before {
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
   box-shadow: var(--shadow);
-  opacity: 0;
-  transform: translateY(16px);
-  animation: fadeUp 600ms ease forwards;
+}
+
+.landing-benefits.is-visible .landing-card,
+.landing-steps.is-visible .landing-step,
+.landing-features.is-visible .landing-feature-item,
+.landing-testimonials.is-visible .landing-testimonial {
+  animation: fadeIn var(--motion-enter) ease both;
 }
 
 .landing-testimonial p {
@@ -1449,23 +1327,10 @@ body::before {
   padding: 8px 12px;
   font-size: 12px;
   font-weight: 600;
-  animation: bubblePop 2s ease-in-out infinite;
-}
-
-@keyframes bubblePop {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-4px); }
 }
 
 .mascot-arm {
   transform-origin: 82px 72px;
-  animation: wave 1.6s ease-in-out infinite;
-}
-
-@keyframes wave {
-  0%, 100% { transform: rotate(0deg); }
-  25% { transform: rotate(18deg); }
-  75% { transform: rotate(-8deg); }
 }
 
 /* ------------------------------------------------------------------ */
@@ -1487,7 +1352,7 @@ body::before {
 }
 
 .card {
-  transition: transform 180ms ease, box-shadow 180ms ease, border-color 180ms ease;
+  transition: transform var(--motion-standard) var(--ease-standard), box-shadow var(--motion-standard) ease, border-color var(--motion-standard) ease;
 }
 
 .card.interactive:hover {
@@ -1496,15 +1361,15 @@ body::before {
 }
 
 .btn, .nav-item, .tab {
-  transition: transform 160ms ease, background 160ms ease, color 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
+  transition: transform var(--motion-fast) var(--ease-standard), background var(--motion-fast) ease, color var(--motion-fast) ease, border-color var(--motion-fast) ease, box-shadow var(--motion-fast) ease;
 }
 
 .stat-card {
-  transition: transform 200ms ease, box-shadow 200ms ease;
+  transition: transform var(--motion-standard) var(--ease-standard), box-shadow var(--motion-standard) ease;
 }
 
 .stat-card:hover {
-  transform: translateY(-3px);
+  transform: translateY(-2px);
 }
 
 .table-wrap {
@@ -1517,7 +1382,7 @@ body::before {
 }
 
 .modal-backdrop {
-  animation: fadeIn 180ms ease both;
+  animation: fadeIn var(--motion-standard) ease both;
 }
 
 @keyframes fadeIn {
@@ -1526,7 +1391,26 @@ body::before {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .card, .btn, .nav-item, .tab, .stat-card { transition: none; }
+  *, *::before, *::after {
+    animation: none !important;
+    scroll-behavior: auto !important;
+    transition: none !important;
+  }
+
+  .landing-hero,
+  .landing-benefits,
+  .landing-steps,
+  .landing-features,
+  .landing-testimonials,
+  .landing-pricing,
+  .landing-cta-final,
+  .landing-card,
+  .landing-step,
+  .landing-feature-item,
+  .landing-testimonial {
+    opacity: 1 !important;
+    transform: none !important;
+  }
 }
 
 @media (max-width: 640px) {

@@ -110,7 +110,7 @@ export default function LandingPage() {
           {benefits.map((benefit, index) => {
             const Icon = benefit.icon;
             return (
-              <div key={benefit.title} className="landing-card" style={{ animationDelay: `${index * 80}ms` }}>
+              <div key={benefit.title} className="landing-card" style={{ animationDelay: `${Math.min(index, 4) * 40}ms` }}>
                 <span className="landing-card-icon"><Icon size={22} /></span>
                 <h3>{benefit.title}</h3>
                 <p>{benefit.text}</p>
@@ -126,7 +126,7 @@ export default function LandingPage() {
         <h2 className="landing-section-title">En 4 pasos, organiza tus conversaciones</h2>
         <div className="landing-steps-grid">
           {steps.map((step, index) => (
-            <div key={step.n} className="landing-step" style={{ animationDelay: `${index * 120}ms` }}>
+            <div key={step.n} className="landing-step" style={{ animationDelay: `${Math.min(index, 3) * 45}ms` }}>
               <div className="landing-step-number">{step.n}</div>
               <h3>{step.title}</h3>
               <p>{step.text}</p>
@@ -154,7 +154,7 @@ export default function LandingPage() {
             'Exportación de contactos y estadísticas',
             'Modo claro y oscuro · Responsive',
           ].map((feature, index) => (
-            <div key={feature} className="landing-feature-item" style={{ animationDelay: `${index * 60}ms` }}>
+            <div key={feature} className="landing-feature-item" style={{ animationDelay: `${Math.min(index, 4) * 30}ms` }}>
               <CheckCircle2 size={16} style={{ color: '#22c55e', flex: '0 0 auto' }} />
               <span>{feature}</span>
             </div>
@@ -168,7 +168,7 @@ export default function LandingPage() {
         <h2 className="landing-section-title">Información clara para tomar decisiones</h2>
         <div className="landing-testimonials-grid">
           {trustPoints.map((point, index) => (
-            <div key={point.title} className="landing-testimonial" style={{ animationDelay: `${index * 100}ms` }}>
+            <div key={point.title} className="landing-testimonial" style={{ animationDelay: `${index * 45}ms` }}>
               <ShieldCheck size={20} style={{ color: '#3b82f6', marginBottom: 10 }} />
               <div className="landing-testimonial-author">
                 <strong>{point.title}</strong>
