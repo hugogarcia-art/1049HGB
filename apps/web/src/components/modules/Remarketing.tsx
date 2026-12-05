@@ -36,7 +36,13 @@ export function RemarketingModule() {
 
       <div className="grid-2">
         <Card title="Audiencias elegibles" subtitle="Vista previa real de cada segmento" action={<SoftPill color="#22c55e"><ShieldCheck size={11} /> Consentimiento verificado</SoftPill>}>
-          {segments.isLoading ? <LoadingState /> : !segments.data?.length ? (
+          {segments.isLoading ? <LoadingState /> : segments.isError ? (
+            <EmptyState
+              title="No se pudieron cargar las audiencias"
+              description="Comprueba tu conexión e inténtalo de nuevo."
+              action={<button className="btn btn-sm" type="button" onClick={() => segments.refetch()}>Reintentar</button>}
+            />
+          ) : !segments.data?.length ? (
             <EmptyState title="Sin segmentos" description="Crea segmentos en la sección Segmentos para definir audiencias elegibles." />
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
@@ -64,7 +70,13 @@ export function RemarketingModule() {
                   </div>
                   {previewId === segment.id ? (
                     <div style={{ marginTop: 11, borderTop: '1px solid var(--border-soft)', paddingTop: 10 }}>
-                      {preview.isLoading ? <LoadingState /> : preview.data ? (
+                      {preview.isLoading ? <LoadingState /> : preview.isError ? (
+                        <EmptyState
+                          title="No se pudo consultar la audiencia"
+                          description="Vuelve a intentarlo para cargar los contactos elegibles."
+                          action={<button className="btn btn-sm" type="button" onClick={() => preview.refetch()}>Reintentar</button>}
+                        />
+                      ) : preview.data ? (
                         <>
                           <div style={{ fontSize: 11, marginBottom: 8 }}>
                             <strong>{preview.data.total}</strong> contactos elegibles
@@ -93,7 +105,13 @@ export function RemarketingModule() {
         </Card>
 
         <Card title="Clientes a recuperar" subtitle="Clasificados como inactivos, fríos o recuperados" action={<RotateCcw size={15} style={{ color: '#f59e0b' }} />}>
-          {candidates.isLoading ? <LoadingState /> : !recovery.length ? (
+          {candidates.isLoading ? <LoadingState /> : candidates.isError ? (
+            <EmptyState
+              title="No se pudieron cargar los contactos"
+              description="Comprueba tu conexión e inténtalo de nuevo."
+              action={<button className="btn btn-sm" type="button" onClick={() => candidates.refetch()}>Reintentar</button>}
+            />
+          ) : !recovery.length ? (
             <EmptyState title="Sin clientes a recuperar" description="Cuando la automatización marque contactos inactivos aparecerán aquí." />
           ) : (
             <div className="table-wrap" style={{ maxHeight: 460, overflowY: 'auto' }}>

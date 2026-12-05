@@ -27,8 +27,29 @@ export function AnalyticsModule() {
   const series = useQuery({ queryKey: ['analytics', 'series', days], queryFn: () => api.get<Series>(`/analytics/series?days=${days}`) });
   const summary = useQuery({ queryKey: ['dashboard', 'summary', days], queryFn: () => api.get<Summary>(`/dashboard/summary?days=${days}`) });
 
-  const useDemo = DEMO_MODE || series.isError || !series.data || summary.isError || !summary.data;
+  const useDemo = DEMO_MODE;
   if (series.isLoading || summary.isLoading) return <LoadingState />;
+
+  if (!DEMO_MODE && (!summary.data || summary.isError)) {
+    return (
+      <>
+        <PageHeading eyebrow="Inteligencia de negocio" title="Analítica" description="Rendimiento de ventas, clientes y campañas según la actividad registrada." />
+        <EmptyState
+          title="No se pudo cargar la analítica"
+          description={summary.error instanceof Error ? summary.error.message : 'Comprueba tu conexión e inténtalo de nuevo.'}
+          action={
+            <button
+              className="btn btn-primary"
+              type="button"
+              onClick={() => { series.refetch(); summary.refetch(); }}
+            >
+              Reintentar
+            </button>
+          }
+        />
+      </>
+    );
+  }
 
   const data = useDemo ? demoSeries : series.data;
   const summaryData = useDemo ? demoSummary : summary.data;
@@ -42,7 +63,7 @@ export function AnalyticsModule() {
       <PageHeading
         eyebrow="Inteligencia de negocio"
         title="Analítica"
-        description="Series temporales y comparativas calculadas desde la base de datos. Sin métricas estimadas ni datos de ejemplo."
+        description="Rendimiento de ventas, clientes y campañas según la actividad registrada."
         actions={
           <>
             {useDemo ? <DemoBadge /> : null}
@@ -51,10 +72,23 @@ export function AnalyticsModule() {
               <option value={30}>30 días</option>
               <option value={90}>90 días</option>
             </select>
-            <button className="btn" type="button" onClick={() => { series.refetch(); summary.refetch(); }}><RefreshCw size={14} /> Actualizar</button>
+            <button className="btn" type="button" disabled={series.isFetching || summary.isFetching} onClick={() => { series.refetch(); summary.refetch(); }}>
+              <RefreshCw size={14} /> {series.isFetching || summary.isFetching ? 'Actualizando…' : 'Actualizar'}
+            </button>
           </>
         }
       />
+
+      {!useDemo && series.isError ? (
+        <Card>
+          <div role="alert" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+            <span style={{ fontSize: 13, color: 'var(--muted)' }}>
+              No se pudieron cargar las series. {series.error instanceof Error ? series.error.message : 'Intenta actualizar.'}
+            </span>
+            <button className="btn btn-sm" type="button" onClick={() => series.refetch()}>Reintentar</button>
+          </div>
+        </Card>
+      ) : null}
 
       {summaryData ? (
         <div className="grid-stats">

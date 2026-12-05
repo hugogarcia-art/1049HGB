@@ -77,7 +77,7 @@ export function ContactsModule({ initialSearch = '' }: { initialSearch?: string 
     onError: (error: Error) => notify(error.message, 'error'),
   });
 
-  const useDemo = DEMO_MODE || contacts.isError || !contacts.data;
+  const useDemo = DEMO_MODE;
   const items = useDemo ? demoContacts : (contacts.data?.items ?? []);
   const total = useDemo ? demoContacts.length : (contacts.data?.total ?? 0);
   const allChecked = items.length > 0 && selected.length === items.length;
@@ -87,7 +87,9 @@ export function ContactsModule({ initialSearch = '' }: { initialSearch?: string 
       <PageHeading
         eyebrow="Base de datos"
         title="Contactos"
-        description="Contactos capturados desde WhatsApp, registros manuales e importaciones. Toda la información es real de tu espacio de trabajo."
+        description={useDemo
+          ? 'Vista de demostración de la base de contactos.'
+          : 'Contactos capturados desde WhatsApp, registros manuales e importaciones de tu espacio de trabajo.'}
         actions={
           <>
             {useDemo ? <DemoBadge /> : null}
@@ -115,7 +117,7 @@ export function ContactsModule({ initialSearch = '' }: { initialSearch?: string 
         <div className="filters">
           <div className="search-box">
             <Search size={14} />
-            <input className="input" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Buscar por nombre o número de WhatsApp…" />
+            <input className="input" aria-label="Buscar contactos" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Buscar por nombre o número de WhatsApp…" />
           </div>
           <span style={{ color: 'var(--muted)', display: 'flex', alignItems: 'center', gap: 6, fontSize: 11 }}><Filter size={13} /> Clasificación</span>
           <select className="select" value={classification} onChange={(event) => setClassification(event.target.value)}>
@@ -140,7 +142,13 @@ export function ContactsModule({ initialSearch = '' }: { initialSearch?: string 
           </div>
         ) : null}
 
-        {contacts.isLoading && !useDemo ? <LoadingState /> : !items.length ? (
+        {contacts.isLoading && !useDemo ? <LoadingState /> : (contacts.isError || !contacts.data) && !useDemo ? (
+          <EmptyState
+            title="No se pudieron cargar los contactos"
+            description={contacts.error instanceof Error ? contacts.error.message : 'Comprueba tu conexión e inténtalo de nuevo.'}
+            action={<button className="btn btn-primary btn-sm" type="button" onClick={() => contacts.refetch()}>Reintentar</button>}
+          />
+        ) : !items.length ? (
           <EmptyState
             title={search || classification ? 'Sin resultados' : 'Aún no hay contactos'}
             description={search || classification ? 'Prueba con otros filtros o limpia la búsqueda.' : 'Los contactos se capturan automáticamente cuando un cliente escribe a tu WhatsApp Business conectado. También puedes crear uno manualmente.'}
@@ -225,11 +233,11 @@ export function ContactsModule({ initialSearch = '' }: { initialSearch?: string 
             }}
             className="form-grid"
           >
-            <Field label="Nombre completo"><input className="input" value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} placeholder="Nombre del cliente" /></Field>
-            <Field label="WhatsApp (E.164) *"><input className="input" required value={form.phoneE164} onChange={(event) => setForm({ ...form, phoneE164: event.target.value })} placeholder="+59171234567" /></Field>
-            <Field label="Ciudad"><input className="input" value={form.city} onChange={(event) => setForm({ ...form, city: event.target.value })} placeholder="Ciudad del cliente" /></Field>
-            <Field label="Género (opcional)" help="Registra solo lo que la persona declare; no se infiere.">
-              <select className="select" value={form.gender} onChange={(event) => setForm({ ...form, gender: event.target.value })}>
+            <Field label="Nombre completo" htmlFor="contact-name"><input id="contact-name" className="input" autoComplete="name" value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} placeholder="Nombre del cliente" /></Field>
+            <Field label="WhatsApp (E.164) *" htmlFor="contact-phone"><input id="contact-phone" className="input" type="tel" autoComplete="tel" required value={form.phoneE164} onChange={(event) => setForm({ ...form, phoneE164: event.target.value })} placeholder="+59171234567" /></Field>
+            <Field label="Ciudad" htmlFor="contact-city"><input id="contact-city" className="input" autoComplete="address-level2" value={form.city} onChange={(event) => setForm({ ...form, city: event.target.value })} placeholder="Ciudad del cliente" /></Field>
+            <Field label="Género (opcional)" htmlFor="contact-gender" help="Registra solo lo que la persona declare; no se infiere.">
+              <select id="contact-gender" className="select" value={form.gender} onChange={(event) => setForm({ ...form, gender: event.target.value })}>
                 <option value="">No indicado</option>
                 <option value="female">Mujer</option>
                 <option value="male">Hombre</option>
@@ -237,10 +245,10 @@ export function ContactsModule({ initialSearch = '' }: { initialSearch?: string 
                 <option value="prefer_not_to_say">Prefiere no decirlo</option>
               </select>
             </Field>
-            <Field label="Producto de interés"><input className="input" value={form.productInterest} onChange={(event) => setForm({ ...form, productInterest: event.target.value })} placeholder="Ej. Auriculares Pro" /></Field>
-            <Field label="Etiquetas" help="Separadas por coma"><input className="input" value={form.tags} onChange={(event) => setForm({ ...form, tags: event.target.value })} placeholder="interesado, vip" /></Field>
-            <Field label="Consentimiento" full help="Solo los contactos con consentimiento vigente son elegibles para campañas.">
-              <select className="select" value={form.consentStatus} onChange={(event) => setForm({ ...form, consentStatus: event.target.value })}>
+            <Field label="Producto de interés" htmlFor="contact-product"><input id="contact-product" className="input" value={form.productInterest} onChange={(event) => setForm({ ...form, productInterest: event.target.value })} placeholder="Ej. Auriculares Pro" /></Field>
+            <Field label="Etiquetas" htmlFor="contact-tags" help="Separadas por coma"><input id="contact-tags" className="input" value={form.tags} onChange={(event) => setForm({ ...form, tags: event.target.value })} placeholder="interesado, vip" /></Field>
+            <Field label="Consentimiento" htmlFor="contact-consent" full help="Solo los contactos con consentimiento vigente son elegibles para campañas.">
+              <select id="contact-consent" className="select" value={form.consentStatus} onChange={(event) => setForm({ ...form, consentStatus: event.target.value })}>
                 <option value="opted_in">Consentimiento vigente</option>
                 <option value="unknown">Desconocido</option>
                 <option value="opted_out">Dado de baja</option>

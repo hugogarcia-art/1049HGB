@@ -161,7 +161,11 @@ export function ReenAdsModule() {
   const [isAddingLocation, setIsAddingLocation] = useState(true);
   const [radiusKm, setRadiusKm] = useState('10');
 
-  const campaigns = useQuery({ queryKey: ['reenads'], queryFn: () => api.get<AdCampaign[]>('/reenads/campaigns').catch(() => []) });
+  const campaigns = useQuery({
+    queryKey: ['reenads'],
+    queryFn: () => api.get<AdCampaign[]>('/reenads/campaigns'),
+    retry: false,
+  });
   const metaConnection = useQuery({
     queryKey: ['meta-connection'],
     queryFn: () => api.get<MetaConnection>('/social/meta/connection'),
@@ -670,7 +674,13 @@ export function ReenAdsModule() {
 
       <div style={{ marginTop: 18 }}>
         <Card title="Campañas generadas" subtitle="Historial de anuncios creados">
-        {campaigns.isLoading ? <LoadingState /> : !campaigns.data?.length ? (
+        {campaigns.isLoading ? <LoadingState /> : campaigns.isError ? (
+          <EmptyState
+            title="No se pudieron cargar las campañas"
+            description="Comprueba tu conexión e inténtalo de nuevo."
+            action={<button className="btn btn-sm" type="button" onClick={() => campaigns.refetch()}>Reintentar</button>}
+          />
+        ) : !campaigns.data?.length ? (
           <EmptyState title="Sin campañas" description="Las campañas generadas aparecerán aquí." />
         ) : (
           <div className="table-wrap">
@@ -699,7 +709,11 @@ function PixelForm() {
   const { notify } = useToast();
   const queryClient = useQueryClient();
   const [pixel, setPixel] = useState('');
-  const status = useQuery({ queryKey: ['meta-pixel'], queryFn: () => api.get<{ pixelCode: string | null }>('/reenads/pixel').catch(() => ({ pixelCode: null })) });
+  const status = useQuery({
+    queryKey: ['meta-pixel'],
+    queryFn: () => api.get<{ pixelCode: string | null }>('/reenads/pixel'),
+    retry: false,
+  });
 
   const save = useMutation({
     mutationFn: () => api.put('/reenads/pixel', { pixelCode: pixel }),
@@ -711,6 +725,12 @@ function PixelForm() {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+      {status.isError ? (
+        <Notice>
+          No se pudo consultar la configuración del Pixel.{' '}
+          <button className="btn btn-sm" type="button" onClick={() => status.refetch()}>Reintentar</button>
+        </Notice>
+      ) : null}
       <p style={{ fontSize: 11, color: 'var(--muted)', margin: 0 }}>
         Pega aquí el código del Pixel de Meta. Se inyectará en toda la plataforma para que Meta tenga acceso a los eventos de ReenAds y la app.
       </p>

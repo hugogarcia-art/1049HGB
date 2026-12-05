@@ -93,7 +93,13 @@ export function AutomationsModule() {
 
       <div className="grid-2">
         <Card title="Flujos configurados" subtitle="Actívalos o desactívalos con un clic">
-          {automations.isLoading ? <LoadingState /> : !automations.data?.length ? (
+          {automations.isLoading ? <LoadingState /> : automations.isError ? (
+            <EmptyState
+              title="No se pudieron cargar las automatizaciones"
+              description="Comprueba tu conexión e inténtalo de nuevo."
+              action={<button className="btn btn-sm" type="button" onClick={() => automations.refetch()}>Reintentar</button>}
+            />
+          ) : !automations.data?.length ? (
             <EmptyState title="Sin automatizaciones" description="Crea una regla para detectar clientes sin respuesta y generar tareas de seguimiento." />
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
@@ -127,7 +133,13 @@ export function AutomationsModule() {
         </Card>
 
         <Card title="Tareas generadas" subtitle="Resultado real de las ejecuciones" action={<Workflow size={15} style={{ color: '#8b5cf6' }} />}>
-          {tasks.isLoading ? <LoadingState /> : !tasks.data?.length ? (
+          {tasks.isLoading ? <LoadingState /> : tasks.isError ? (
+            <EmptyState
+              title="No se pudieron cargar las tareas"
+              description="Comprueba tu conexión e inténtalo de nuevo."
+              action={<button className="btn btn-sm" type="button" onClick={() => tasks.refetch()}>Reintentar</button>}
+            />
+          ) : !tasks.data?.length ? (
             <EmptyState title="Sin tareas" description="Ejecuta una automatización para generar tareas sobre contactos inactivos." />
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8, maxHeight: 520, overflowY: 'auto' }}>

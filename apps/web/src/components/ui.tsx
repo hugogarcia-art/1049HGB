@@ -202,15 +202,17 @@ export function Field({
   children,
   help,
   full = false,
+  htmlFor,
 }: {
   label: string;
   children: React.ReactNode;
   help?: string;
   full?: boolean;
+  htmlFor?: string;
 }) {
   return (
     <div className={full ? 'full' : undefined}>
-      <label className="label">{label}</label>
+      <label className="label" htmlFor={htmlFor}>{label}</label>
       {children}
       {help ? <div className="field-help">{help}</div> : null}
     </div>

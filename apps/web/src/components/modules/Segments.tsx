@@ -7,7 +7,7 @@ import { ArrowRight, Plus, SlidersHorizontal, Trash2, Users } from 'lucide-react
 import { api } from '@/lib/api';
 import { CLASSIFICATIONS } from '@/lib/format';
 import { useToast } from '../Providers';
-import { Card, EmptyState, Field, LoadingState, Modal, PageHeading, Pill } from '../ui';
+import { Card, EmptyState, Field, LoadingState, Modal, Notice, PageHeading, Pill } from '../ui';
 
 type Segment = Record<string, any> & { id: string; name: string; description: string | null; conditions: Record<string, any>; isDynamic: boolean };
 
@@ -64,7 +64,15 @@ export function SegmentsModule() {
         actions={<button className="btn btn-primary" type="button" onClick={() => setCreateOpen(true)}><Plus size={14} /> Nuevo segmento</button>}
       />
 
-      {segments.isLoading ? <LoadingState /> : !segments.data?.length ? (
+      {segments.isLoading ? <LoadingState /> : segments.isError ? (
+        <Card>
+          <EmptyState
+            title="No se pudieron cargar los segmentos"
+            description="Comprueba tu conexión e inténtalo de nuevo."
+            action={<button className="btn btn-sm" type="button" onClick={() => segments.refetch()}>Reintentar</button>}
+          />
+        </Card>
+      ) : !segments.data?.length ? (
         <Card>
           <EmptyState
             title="Aún no hay segmentos"

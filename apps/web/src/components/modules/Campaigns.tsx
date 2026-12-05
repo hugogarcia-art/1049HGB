@@ -111,7 +111,7 @@ export function CampaignsModule({ initialSegment = '' }: { initialSegment?: stri
     onError: (error: Error) => notify(error.message, 'error'),
   });
 
-  const useDemo = DEMO_MODE || campaigns.isError || !campaigns.data;
+  const useDemo = DEMO_MODE;
   const items = useDemo ? demoCampaigns : (campaigns.data ?? []);
 
   return (
@@ -119,11 +119,15 @@ export function CampaignsModule({ initialSegment = '' }: { initialSegment?: stri
       <PageHeading
         eyebrow="Remarketing"
         title="Campañas"
-        description="Crea campañas con plantillas aprobadas, segmenta audiencias y controla los límites de envío."
+        description={useDemo
+          ? 'Vista de demostración de tus campañas de remarketing.'
+          : 'Crea campañas con plantillas aprobadas, segmenta audiencias y controla los límites de envío.'}
         actions={
           <>
             {useDemo ? <DemoBadge /> : null}
-            <button className="btn" type="button" onClick={() => campaigns.refetch()}><RefreshCw size={14} /> Actualizar</button>
+            <button className="btn" type="button" disabled={campaigns.isFetching} onClick={() => campaigns.refetch()}>
+              <RefreshCw size={14} /> {campaigns.isFetching ? 'Actualizando…' : 'Actualizar'}
+            </button>
             <button className="btn btn-primary" type="button" onClick={() => setCreateOpen(true)}><Plus size={14} /> Nueva campaña</button>
           </>
         }
@@ -134,7 +138,15 @@ export function CampaignsModule({ initialSegment = '' }: { initialSegment?: stri
         <strong> El despacho real a WhatsApp no está implementado todavía</strong> (falta el worker con colas y respeto a ventanas de conversación). No se simula ningún envío.
       </Notice>
 
-      {campaigns.isLoading && !useDemo ? <LoadingState /> : !items.length ? (
+      {campaigns.isLoading && !useDemo ? <LoadingState /> : (campaigns.isError || !campaigns.data) && !useDemo ? (
+        <Card>
+          <EmptyState
+            title="No se pudieron cargar las campañas"
+            description={campaigns.error instanceof Error ? campaigns.error.message : 'Comprueba tu conexión e inténtalo de nuevo.'}
+            action={<button className="btn btn-primary btn-sm" type="button" onClick={() => campaigns.refetch()}>Reintentar</button>}
+          />
+        </Card>
+      ) : !items.length ? (
         <Card>
           <EmptyState
             title="Aún no hay campañas"
@@ -225,32 +237,36 @@ export function CampaignsModule({ initialSegment = '' }: { initialSegment?: stri
           onClose={() => setCreateOpen(false)}
         >
           <form className="form-grid" onSubmit={(event) => { event.preventDefault(); create.mutate(); }}>
-            <Field label="Nombre de la campaña" full>
-              <input className="input" required minLength={2} value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} placeholder="Ej. Recuperación de clientes fríos" />
+            <Field label="Nombre de la campaña" htmlFor="campaign-name" full>
+              <input id="campaign-name" className="input" required minLength={2} autoComplete="off" value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} placeholder="Ej. Recuperación de clientes fríos" />
             </Field>
-            <Field label="Tipo">
-              <select className="select" value={form.type} onChange={(event) => setForm({ ...form, type: event.target.value })}>
+            <Field label="Tipo" htmlFor="campaign-type">
+              <select id="campaign-type" className="select" value={form.type} onChange={(event) => setForm({ ...form, type: event.target.value })}>
                 <option value="template">Plantilla aprobada</option>
                 <option value="service">Mensaje de servicio (ventana 24 h)</option>
               </select>
             </Field>
-            <Field label="Segmento">
-              <select className="select" value={form.segmentId} onChange={(event) => setForm({ ...form, segmentId: event.target.value })}>
+            <Field label="Segmento" htmlFor="campaign-segment">
+              <select id="campaign-segment" className="select" value={form.segmentId} onChange={(event) => setForm({ ...form, segmentId: event.target.value })}>
                 <option value="">Sin segmento</option>
                 {(segments.data ?? []).map((segment) => <option key={segment.id} value={segment.id}>{segment.name}</option>)}
               </select>
             </Field>
-            <Field label="Nombre de plantilla" help="Debe existir y estar aprobada en tu WABA">
-              <input className="input" value={form.templateName} onChange={(event) => setForm({ ...form, templateName: event.target.value })} placeholder="recuperacion_clientes" />
+            <Field label="Nombre de plantilla" htmlFor="campaign-template" help="Debe existir y estar aprobada en tu WABA">
+              <input id="campaign-template" className="input" autoComplete="off" value={form.templateName} onChange={(event) => setForm({ ...form, templateName: event.target.value })} placeholder="recuperacion_clientes" />
             </Field>
-            <Field label="Límite por minuto" help="Máximo 4800. Respeta el tier real de tu número.">
-              <input className="input" type="number" min={1} max={4800} value={form.rateLimitPerMinute} onChange={(event) => setForm({ ...form, rateLimitPerMinute: Number(event.target.value) })} />
+            <Field label="Límite por minuto" htmlFor="campaign-rate-limit" help="Máximo 4800. Respeta el tier real de tu número.">
+              <input id="campaign-rate-limit" className="input" type="number" min={1} max={4800} value={form.rateLimitPerMinute} onChange={(event) => setForm({ ...form, rateLimitPerMinute: Number(event.target.value) })} />
             </Field>
-            <Field label="Mensaje base (referencia interna)" full>
-              <textarea className="input" rows={3} value={form.body} onChange={(event) => setForm({ ...form, body: event.target.value })} placeholder="Texto de referencia de la campaña" maxLength={4096} style={{ resize: 'vertical' }} />
+            <Field label="Mensaje base (referencia interna)" htmlFor="campaign-body" full>
+              <textarea id="campaign-body" className="input" rows={3} value={form.body} onChange={(event) => setForm({ ...form, body: event.target.value })} placeholder="Texto de referencia de la campaña" maxLength={4096} style={{ resize: 'vertical' }} />
             </Field>
-            <Field label="Archivo multimedia (opcional)" full help="Arrastra y suelta un archivo (imagen, video, PDF, Word, PowerPoint) o selecciónalo.">
+            <Field label="Archivo multimedia (opcional)" htmlFor="campaign-media-select" full help="Arrastra y suelta un archivo (imagen, video, PDF, Word, PowerPoint) o selecciónalo.">
               <div
+                className="media-dropzone"
+                role="button"
+                tabIndex={0}
+                aria-label="Seleccionar archivo multimedia"
                 onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
                 onDragLeave={() => setDragging(false)}
                 onDrop={(e) => {
@@ -270,6 +286,12 @@ export function CampaignsModule({ initialSegment = '' }: { initialSegment?: stri
                   cursor: 'pointer',
                 }}
                 onClick={() => document.getElementById('media-file-input')?.click()}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault();
+                    document.getElementById('media-file-input')?.click();
+                  }
+                }}
               >
                 <div style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 6 }}>
                   {uploadingMedia ? 'Subiendo…' : 'Arrastra aquí o haz clic para seleccionar'}
@@ -287,7 +309,7 @@ export function CampaignsModule({ initialSegment = '' }: { initialSegment?: stri
                   }}
                 />
               </div>
-              <select className="select" value={form.mediaId} onChange={(event) => setForm({ ...form, mediaId: event.target.value })}>
+              <select id="campaign-media-select" className="select" value={form.mediaId} onChange={(event) => setForm({ ...form, mediaId: event.target.value })}>
                 <option value="">Sin archivo (solo texto/plantilla)</option>
                 {(media.data ?? []).map((file: any) => (
                   <option key={file.id} value={file.id}>{file.filename} · {file.kind} · {Math.round(file.sizeBytes / 1024)} KB</option>
@@ -316,14 +338,16 @@ export function CampaignsModule({ initialSegment = '' }: { initialSegment?: stri
                 </div>
               ) : null}
             </Field>
-            <Field label="Programación (opcional)" full help="La ejecución programada requiere el worker; sin él la campaña queda en estado programada.">
-              <input className="input" type="datetime-local" value={form.scheduledAt} onChange={(event) => setForm({ ...form, scheduledAt: event.target.value })} />
+            <Field label="Programación (opcional)" htmlFor="campaign-schedule" full help="La ejecución programada requiere el worker; sin él la campaña queda en estado programada.">
+              <input id="campaign-schedule" className="input" type="datetime-local" value={form.scheduledAt} onChange={(event) => setForm({ ...form, scheduledAt: event.target.value })} />
             </Field>
             <div className="full" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginTop: 6 }}>
               <button className="btn btn-sm" type="button" onClick={() => router.push('/segmentos')}><Megaphone size={12} /> Gestionar segmentos</button>
               <div style={{ display: 'flex', gap: 8 }}>
                 <button className="btn" type="button" onClick={() => setCreateOpen(false)}>Cancelar</button>
-                <button className="btn btn-primary" type="submit" disabled={create.isPending}>{create.isPending ? 'Guardando…' : 'Crear campaña'}</button>
+                <button className="btn btn-primary" type="submit" disabled={create.isPending || uploadingMedia}>
+                  {create.isPending ? 'Guardando…' : uploadingMedia ? 'Subiendo archivo…' : 'Crear campaña'}
+                </button>
               </div>
             </div>
           </form>

@@ -122,8 +122,14 @@ export function MediaModule() {
         </div>
       </Card>
 
-      <Card title="Archivos almacenados" subtitle={`${items.length} archivos · ${bytes(used)} usados`}>
-        {media.isLoading ? <LoadingState /> : !items.length ? (
+      <Card title="Archivos almacenados" subtitle={media.isError ? 'No se pudo consultar la biblioteca' : `${items.length} archivos · ${bytes(used)} usados`}>
+        {media.isLoading ? <LoadingState /> : media.isError ? (
+          <EmptyState
+            title="No se pudieron cargar los archivos"
+            description="Comprueba tu conexión e inténtalo de nuevo."
+            action={<button className="btn btn-sm" type="button" onClick={() => media.refetch()}>Reintentar</button>}
+          />
+        ) : !items.length ? (
           <EmptyState title="Biblioteca vacía" description="Sube imágenes, videos o documentos para usarlos en campañas y mensajes." />
         ) : (
           <div className="table-wrap">
@@ -501,8 +507,14 @@ export function TeamModule() {
         description="Gestiona los miembros de tu espacio de trabajo y sus roles: admin, supervisor o agente."
         actions={<button className="btn btn-primary" type="button" onClick={() => setInviteOpen(true)}><UserCog size={14} /> Invitar usuario</button>}
       />
-      <Card title="Miembros del equipo" subtitle={`${members.length} usuarios en este espacio de trabajo`}>
-        {team.isLoading && users.isLoading ? <LoadingState /> : !members.length ? (
+      <Card title="Miembros del equipo" subtitle={team.isError && users.isError ? 'No se pudo consultar el equipo' : `${members.length} usuarios en este espacio de trabajo`}>
+        {team.isLoading && users.isLoading ? <LoadingState /> : team.isError && users.isError ? (
+          <EmptyState
+            title="No se pudo cargar el equipo"
+            description="Comprueba tu conexión e inténtalo de nuevo."
+            action={<button className="btn btn-sm" type="button" onClick={() => { team.refetch(); users.refetch(); }}>Reintentar</button>}
+          />
+        ) : !members.length ? (
           <EmptyState title="Sin miembros" description="Crea el primer usuario de tu equipo." />
         ) : (
           <div className="table-wrap">
@@ -724,7 +736,13 @@ export function BillingModule() {
       </Card>
 
       <Card title="Historial de uso" subtitle="Registros de consumo por período">
-        {usage.isLoading ? <LoadingState /> : !usage.data?.length ? (
+        {usage.isLoading ? <LoadingState /> : usage.isError ? (
+          <EmptyState
+            title="No se pudo cargar el historial de uso"
+            description="Comprueba tu conexión e inténtalo de nuevo."
+            action={<button className="btn btn-sm" type="button" onClick={() => usage.refetch()}>Reintentar</button>}
+          />
+        ) : !usage.data?.length ? (
           <EmptyState title="Sin registros de uso" description="El uso se acumula a medida que se registran mensajes y contactos." />
         ) : (
           <div className="table-wrap">

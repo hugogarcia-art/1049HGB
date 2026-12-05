@@ -12,7 +12,6 @@ import {
   RefreshCw,
   Target,
   TrendingUp,
-  UserPlus,
   UsersRound,
 } from 'lucide-react';
 import { api } from '@/lib/api';
@@ -48,24 +47,39 @@ export function DashboardModule() {
   const series = useQuery({ queryKey: ['dashboard', 'series', days], queryFn: () => api.get<Series>(`/analytics/series?days=${days}`) });
   const activity = useQuery({ queryKey: ['dashboard', 'activity'], queryFn: () => api.get<Activity>('/dashboard/activity') });
 
-  const useDemo = DEMO_MODE || summary.isError || !summary.data;
-  const data = useDemo ? demoSummary : summary.data!;
+  const useDemo = DEMO_MODE;
+  const data = useDemo ? demoSummary : summary.data;
   const seriesData = useDemo ? demoSeries : series.data;
   const activityData = useDemo ? demoActivity : activity.data;
 
-  const chartLabels = (seriesData?.contacts ?? []).map((row: any) => formatDate(row.day));
-  const contactPoints = (seriesData?.contacts ?? []).map((row: any) => Number(row.value));
-  const messagePoints = (seriesData?.messages ?? []).map((row: any) => Number(row.sent));
-  const salePoints = (seriesData?.sales ?? []).map((row: any) => Number(row.value));
-  const hasChart = chartLabels.length > 0 || messagePoints.length > 0 || salePoints.length > 0;
-
-  if (summary.isLoading && !useDemo) {
+  if (!DEMO_MODE && summary.isLoading) {
     return (
       <div className="grid-stats">
         {Array.from({ length: 6 }).map((_, i) => <SkeletonCard key={i} />)}
       </div>
     );
   }
+
+  if (!DEMO_MODE && (!summary.data || summary.isError)) {
+    return (
+      <>
+        <PageHeading eyebrow="Vista general" title="Dashboard" description="Resumen de actividad de tu espacio de trabajo." />
+        <EmptyState
+          title="No se pudieron cargar las métricas"
+          description={summary.error instanceof Error ? summary.error.message : 'Comprueba tu conexión e inténtalo de nuevo.'}
+          action={<button className="btn btn-primary" type="button" onClick={() => summary.refetch()}>Reintentar</button>}
+        />
+      </>
+    );
+  }
+
+  const dashboardData = data!;
+
+  const chartLabels = (seriesData?.contacts ?? []).map((row: any) => formatDate(row.day));
+  const contactPoints = (seriesData?.contacts ?? []).map((row: any) => Number(row.value));
+  const messagePoints = (seriesData?.messages ?? []).map((row: any) => Number(row.sent));
+  const salePoints = (seriesData?.sales ?? []).map((row: any) => Number(row.value));
+  const hasChart = chartLabels.length > 0 || messagePoints.length > 0 || salePoints.length > 0;
 
   return (
     <>
@@ -95,13 +109,16 @@ export function DashboardModule() {
         }
       />
 
+      {!useDemo && series.isError ? (
+        <Notice>No se pudieron cargar las series del gráfico. {series.error instanceof Error ? series.error.message : 'Intenta actualizar.'}</Notice>
+      ) : null}
       <div className="grid-stats">
-        <StatCard label="CONTACTOS TOTALES" value={formatNumber(data.contacts.total)} hint={`${data.contacts.new} nuevos en el período`} icon={UsersRound} />
-        <StatCard label="CLIENTES CALIENTES" value={formatNumber(data.contacts.hot)} hint="Mayor prioridad de seguimiento" icon={Flame} accent="#f59e0b" glow="rgba(245,158,11,.2)" />
-        <StatCard label="COMPRADORES" value={formatNumber(data.contacts.buyers)} hint="Compra verificada en registros" icon={CircleCheck} accent="#22c55e" glow="rgba(34,197,94,.2)" />
-        <StatCard label="MENSAJES ENVIADOS" value={formatNumber(data.messages.sent)} hint={`${data.messages.responseRate}% de tasa de respuesta`} icon={MessageCircle} accent="#8b5cf6" glow="rgba(139,92,246,.2)" />
-        <StatCard label="INGRESOS ATRIBUIDOS" value={formatMoney(data.sales.revenue)} hint={`${data.sales.count} ventas verificadas`} icon={TrendingUp} accent="#22c55e" glow="rgba(34,197,94,.2)" />
-        <StatCard label="CAMPAÑAS ACTIVAS" value={formatNumber(data.campaigns.active)} hint={`${data.campaigns.total} campañas en total`} icon={Target} accent="#8b5cf6" glow="rgba(139,92,246,.2)" />
+        <StatCard label="CONTACTOS TOTALES" value={formatNumber(dashboardData.contacts.total)} hint={`${dashboardData.contacts.new} nuevos en el período`} icon={UsersRound} />
+        <StatCard label="CLIENTES CALIENTES" value={formatNumber(dashboardData.contacts.hot)} hint="Mayor prioridad de seguimiento" icon={Flame} accent="#f59e0b" glow="rgba(245,158,11,.2)" />
+        <StatCard label="COMPRADORES" value={formatNumber(dashboardData.contacts.buyers)} hint="Compra verificada en registros" icon={CircleCheck} accent="#22c55e" glow="rgba(34,197,94,.2)" />
+        <StatCard label="MENSAJES ENVIADOS" value={formatNumber(dashboardData.messages.sent)} hint={`${dashboardData.messages.responseRate}% de tasa de respuesta`} icon={MessageCircle} accent="#8b5cf6" glow="rgba(139,92,246,.2)" />
+        <StatCard label="INGRESOS ATRIBUIDOS" value={formatMoney(dashboardData.sales.revenue)} hint={`${dashboardData.sales.count} ventas verificadas`} icon={TrendingUp} accent="#22c55e" glow="rgba(34,197,94,.2)" />
+        <StatCard label="CAMPAÑAS ACTIVAS" value={formatNumber(dashboardData.campaigns.active)} hint={`${dashboardData.campaigns.total} campañas en total`} icon={Target} accent="#8b5cf6" glow="rgba(139,92,246,.2)" />
       </div>
 
       <div className="grid-2">
@@ -123,16 +140,16 @@ export function DashboardModule() {
         <Card title="Distribución de contactos" subtitle="Clasificación determinista de la base de datos">
           <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
             {[
-              { label: 'Calientes', value: data.contacts.hot, color: '#f59e0b' },
-              { label: 'Compradores', value: data.contacts.buyers, color: '#22c55e' },
-              { label: 'Fríos', value: data.contacts.cold, color: '#3b82f6' },
-              { label: 'Recuperados', value: data.contacts.recovered, color: '#8b5cf6' },
-              { label: 'VIP', value: data.contacts.vip, color: '#ec4899' },
+              { label: 'Calientes', value: dashboardData.contacts.hot, color: '#f59e0b' },
+              { label: 'Compradores', value: dashboardData.contacts.buyers, color: '#22c55e' },
+              { label: 'Fríos', value: dashboardData.contacts.cold, color: '#3b82f6' },
+              { label: 'Recuperados', value: dashboardData.contacts.recovered, color: '#8b5cf6' },
+              { label: 'VIP', value: dashboardData.contacts.vip, color: '#ec4899' },
             ].map((row) => (
               <div key={row.label} className="progress-row">
                 <span style={{ minWidth: 90, textAlign: 'left' }}>{row.label}</span>
                 <div className="progress">
-                  <span style={{ width: `${data.contacts.total ? (row.value / data.contacts.total) * 100 : 0}%`, background: row.color }} />
+                  <span style={{ width: `${dashboardData.contacts.total ? (row.value / dashboardData.contacts.total) * 100 : 0}%`, background: row.color }} />
                 </div>
                 <span>{formatNumber(row.value)}</span>
               </div>
@@ -169,23 +186,22 @@ export function DashboardModule() {
 
         <Card title="Estado del embudo" subtitle="Mensajes entregados y conversión">
           {[
-            { label: 'Enviados', value: data.messages.sent, color: '#3b82f6' },
-            { label: 'Entregados', value: data.messages.delivered, color: '#8b5cf6' },
-            { label: 'Leídos', value: data.messages.read, color: '#22c55e' },
-            { label: 'Fallidos', value: data.messages.failed, color: '#ef4444' },
+            { label: 'Enviados', value: dashboardData.messages.sent, color: '#3b82f6' },
+            { label: 'Entregados', value: dashboardData.messages.delivered, color: '#8b5cf6' },
+            { label: 'Leídos', value: dashboardData.messages.read, color: '#22c55e' },
+            { label: 'Fallidos', value: dashboardData.messages.failed, color: '#ef4444' },
           ].map((row) => (
             <div key={row.label} className="progress-row" style={{ marginBottom: 11 }}>
               <span style={{ minWidth: 90, textAlign: 'left' }}>{row.label}</span>
               <div className="progress">
-                <span style={{ width: `${data.messages.sent ? (row.value / data.messages.sent) * 100 : 0}%`, background: row.color }} />
+                <span style={{ width: `${dashboardData.messages.sent ? (row.value / dashboardData.messages.sent) * 100 : 0}%`, background: row.color }} />
               </div>
               <span>{formatNumber(row.value)}</span>
             </div>
           ))}
-          <div className="glass-subtle" style={{ padding: 11, marginTop: 14, fontSize: 11, lineHeight: 1.6 }}>
-            <UserPlus size={13} style={{ verticalAlign: 'middle', marginRight: 6 }} />
-            La captura de contactos funciona con el webhook oficial. El envío masivo requiere el worker de campañas (pendiente).
-          </div>
+          {!useDemo && activity.isError ? (
+            <Notice>No se pudo cargar la actividad reciente. {activity.error instanceof Error ? activity.error.message : 'Intenta actualizar.'}</Notice>
+          ) : null}
         </Card>
       </div>
 

@@ -27,12 +27,28 @@ export function CrmModule() {
         eyebrow="Gestión comercial"
         title="CRM"
         description="Pipeline comercial por etapas, tareas pendientes y catálogo de productos. Los datos provienen del CRM real."
-        actions={<button className="btn" type="button" onClick={() => contacts.refetch()}><RefreshCw size={14} /> Actualizar</button>}
+        actions={
+          <button
+            className="btn"
+            type="button"
+            disabled={contacts.isFetching || tasks.isFetching || products.isFetching}
+            onClick={() => { contacts.refetch(); tasks.refetch(); products.refetch(); }}
+          >
+            <RefreshCw size={14} />
+            {contacts.isFetching || tasks.isFetching || products.isFetching ? 'Actualizando…' : 'Actualizar'}
+          </button>
+        }
       />
 
       <div className="grid-3">
         <Card title="Tareas pendientes" subtitle="Generadas por automatizaciones y seguimiento" className="tight">
-          {tasks.isLoading ? <LoadingState /> : tasks.data?.length ? (
+          {tasks.isLoading ? <LoadingState /> : tasks.isError ? (
+            <EmptyState
+              title="No se pudieron cargar las tareas"
+              description={tasks.error instanceof Error ? tasks.error.message : 'Comprueba tu conexión e inténtalo de nuevo.'}
+              action={<button className="btn btn-sm" type="button" onClick={() => tasks.refetch()}>Reintentar</button>}
+            />
+          ) : tasks.data?.length ? (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8, maxHeight: 300, overflowY: 'auto' }}>
               {tasks.data.slice(0, 12).map((task) => (
                 <div key={task.id} className="glass-subtle" style={{ padding: 10 }}>
@@ -51,7 +67,13 @@ export function CrmModule() {
         </Card>
 
         <Card title="Catálogo de productos" subtitle="Productos registrados en tu espacio" className="tight">
-          {products.isLoading ? <LoadingState /> : products.data?.length ? (
+          {products.isLoading ? <LoadingState /> : products.isError ? (
+            <EmptyState
+              title="No se pudo cargar el catálogo"
+              description={products.error instanceof Error ? products.error.message : 'Comprueba tu conexión e inténtalo de nuevo.'}
+              action={<button className="btn btn-sm" type="button" onClick={() => products.refetch()}>Reintentar</button>}
+            />
+          ) : products.data?.length ? (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8, maxHeight: 300, overflowY: 'auto' }}>
               {products.data.slice(0, 12).map((product) => (
                 <div key={product.id} className="glass-subtle" style={{ padding: 10, display: 'flex', gap: 9, alignItems: 'center' }}>
@@ -86,7 +108,13 @@ export function CrmModule() {
       </div>
 
       <Card title="Pipeline de contactos" subtitle="Haz clic en cualquier tarjeta para abrir la ficha completa">
-        {contacts.isLoading ? <LoadingState /> : !items.length ? (
+        {contacts.isLoading ? <LoadingState /> : contacts.isError ? (
+          <EmptyState
+            title="No se pudo cargar el pipeline"
+            description={contacts.error instanceof Error ? contacts.error.message : 'Comprueba tu conexión e inténtalo de nuevo.'}
+            action={<button className="btn btn-primary btn-sm" type="button" onClick={() => contacts.refetch()}>Reintentar</button>}
+          />
+        ) : !items.length ? (
           <EmptyState title="Sin contactos en el pipeline" description="Captura contactos desde WhatsApp o crea uno manualmente en la sección Contactos." />
         ) : (
           <div className="kanban">
@@ -98,7 +126,20 @@ export function CrmModule() {
                   {stageItems.length ? stageItems.slice(0, 30).map((item) => {
                     const meta = classificationMeta(item.classification);
                     return (
-                      <div key={item.id} className="kanban-item" onClick={() => setDetailId(item.id)}>
+                      <div
+                        key={item.id}
+                        className="kanban-item"
+                        role="button"
+                        tabIndex={0}
+                        aria-label={`Abrir contacto ${item.name ?? item.phoneE164}`}
+                        onClick={() => setDetailId(item.id)}
+                        onKeyDown={(event) => {
+                          if (event.key === 'Enter' || event.key === ' ') {
+                            event.preventDefault();
+                            setDetailId(item.id);
+                          }
+                        }}
+                      >
                         <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
                           <span className="avatar" style={{ width: 25, height: 25, fontSize: 9 }}>{initials(item.name, '#')}</span>
                           <div style={{ minWidth: 0, flex: 1 }}>
