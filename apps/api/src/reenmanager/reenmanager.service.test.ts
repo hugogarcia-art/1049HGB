@@ -127,10 +127,14 @@ afterEach(() => {
 });
 
 describe('ReenManagerService', () => {
+  const integrations = {
+    getOpenAiCredentials: vi.fn().mockResolvedValue({ apiKey: '', model: 'gpt-4o-mini' }),
+  };
+
   it('returns generated content only after its transaction commits', async () => {
     vi.stubEnv('AI_API_KEY', '');
     vi.stubEnv('OPENAI_API_KEY', '');
-    const service = new ReenManagerService({} as MetaSocialService);
+    const service = new ReenManagerService({} as MetaSocialService, integrations as any);
 
     const content = await service.generate('tenant-1', 'user-1', {
       prompt: 'Preparar publicación de un producto de prueba',
@@ -177,7 +181,8 @@ describe('ReenManagerService', () => {
     vi.stubGlobal('fetch', fetchMock);
 
     try {
-      const service = new ReenManagerService({} as MetaSocialService);
+      integrations.getOpenAiCredentials.mockResolvedValue({ apiKey: 'test-image-key', model: 'gpt-4o-mini' });
+      const service = new ReenManagerService({} as MetaSocialService, integrations as any);
       const content = await service.generate('tenant-2', 'user-2', {
         prompt: 'Editar la foto con un fondo de tienda moderno',
         imageMediaId: 'source-1',
@@ -224,7 +229,7 @@ describe('ReenManagerService', () => {
       mediaUrl: 'https://api.example.test/image.png',
     });
 
-    const service = new ReenManagerService(meta);
+    const service = new ReenManagerService(meta, integrations as any);
     const result = await service.publish('tenant-3', 'content-1', { placements: ['instagram_feed'] });
 
     expect(graphPost).toHaveBeenNthCalledWith(1, 'instagram-1/media', 'meta-token', {

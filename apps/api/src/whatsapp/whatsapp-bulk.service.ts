@@ -17,6 +17,7 @@ import {
 import { clampRateLimit, evaluateEligibility, type ContactForEligibility, type SegmentConditions } from '@sr/shared';
 import { isRetryableProviderError, retryMarker } from '../jobs/job-utils';
 import { WorkspaceService } from '../core/workspace.service';
+import { IntegrationsService } from '../integrations/integrations.service';
 
 type GenerateInput = { prompt: string; name?: string; segmentId?: string; templateName?: string };
 type CreateInput = {
@@ -33,24 +34,24 @@ function cleanText(v: unknown, max = 2000) {
 @Injectable()
 export class WhatsappBulkService {
   private readonly logger = new Logger(WhatsappBulkService.name);
-  constructor(private readonly workspace: WorkspaceService) {}
+  constructor(private readonly workspace: WorkspaceService, private readonly integrations: IntegrationsService) {}
 
-  private async generateCopy(input: GenerateInput) {
+  private async generateCopy(tenantId: string, input: GenerateInput) {
     const prompt = cleanText(input.prompt, 2000) ?? '';
-    const apiKey = (process.env.AI_API_KEY ?? process.env.OPENAI_API_KEY ?? '').trim();
     const fallback = {
       name: cleanText(input.name, 120) ?? `Envío masivo ${new Date().toLocaleDateString('es-BO')}`,
       messageBody: prompt.slice(0, 300),
       templateName: cleanText(input.templateName, 120),
       generatedByAi: false,
     };
-    if (!apiKey) return fallback;
     try {
+      const { apiKey, model } = await this.integrations.getOpenAiCredentials(tenantId);
+      if (!apiKey) return fallback;
       const res = await fetch('https://api.openai.com/v1/chat/completions', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
         body: JSON.stringify({
-          model: process.env.AI_MODEL ?? process.env.OPENAI_MODEL ?? 'gpt-4o-mini',
+          model,
           temperature: 0.3,
           response_format: { type: 'json_object' },
           messages: [
@@ -77,7 +78,7 @@ export class WhatsappBulkService {
 
   async generate(tenantId: string, input: GenerateInput) {
     if (!cleanText(input.prompt, 4000)) throw new BadRequestException('prompt es requerido');
-    return this.generateCopy(input);
+    return this.generateCopy(tenantId, input);
   }
 
   private async resolveAudience(tx: any, tenantId: string, input: CreateInput) {

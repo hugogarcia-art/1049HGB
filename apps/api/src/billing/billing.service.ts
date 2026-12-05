@@ -470,7 +470,7 @@ export class BillingService {
     let reminders = 0;
     for (const candidate of reminderCandidates) {
       try {
-        const generated = await this.ai.generateRenewalMessage({
+        const generated = await this.ai.generateRenewalMessage(candidate.tenantId, {
           tenantName: candidate.tenantName,
           planName: candidate.planName,
           amount: candidate.amount,
@@ -843,7 +843,7 @@ export class BillingService {
 
   async risk(tenantId: string) {
     const { tenant, subscription, plan, context, payments } = await withPlatform((tx) => this.riskContext(tx, tenantId));
-    const assessment = await this.ai.explainRisk(context);
+    const assessment = await this.ai.explainRisk(tenantId, context);
     return {
       tenant: { id: tenant.id, name: tenant.name, status: tenant.status },
       subscription: subscription
@@ -866,7 +866,7 @@ export class BillingService {
     const pending = payments.find((payment: any) => payment.status === 'pending');
     const dueDate = subscription?.currentPeriodEnd ?? null;
     const reference = pending?.reference ?? `RENOVACION-${tenantId.slice(0, 8).toUpperCase()}`;
-    const generated = await this.ai.generateRenewalMessage({
+    const generated = await this.ai.generateRenewalMessage(tenantId, {
       tenantName: tenant.name,
       planName: plan?.name ?? subscription?.planKey ?? 'starter',
       amount: Number(plan?.priceAmount ?? 0),

@@ -1,6 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { createHash } from 'node:crypto';
-import { and, desc, eq } from 'drizzle-orm';
+import { and, desc, eq, inArray } from 'drizzle-orm';
 import {
   withPlatform,
   withTenant,
@@ -18,13 +18,18 @@ import {
 } from '@sr/database';
 import { MetaCloudProvider, type ParsedWebhook, type WebhookChange } from '@sr/whatsapp-provider';
 import { AiClassificationService } from '../core/ai-classification.service';
+import { IntegrationsService } from '../integrations/integrations.service';
 
 @Injectable()
 export class WebhookService {
   private readonly logger = new Logger(WebhookService.name);
-  constructor(private readonly ai: AiClassificationService) {}
+  constructor(private readonly ai: AiClassificationService, private readonly integrations: IntegrationsService) {}
 
-  verification(query: { 'hub.mode'?: string; 'hub.verify_token'?: string; 'hub.challenge'?: string }): string | null {
+  async verification(query: { 'hub.mode'?: string; 'hub.verify_token'?: string; 'hub.challenge'?: string }): Promise<string | null> {
+    if (await this.integrations.isWebhookTokenValid(query['hub.verify_token'])) {
+      return query['hub.mode'] === 'subscribe' && query['hub.challenge'] ? query['hub.challenge'] : null;
+    }
+
     const provider = new MetaCloudProvider({
       accessToken: process.env.META_SYSTEM_USER_TOKEN ?? 'verification-only',
       appSecret: process.env.META_APP_SECRET ?? '',
@@ -47,13 +52,45 @@ export class WebhookService {
     return null;
   }
 
-  verifySignature(rawBody: Buffer, signature: string | undefined): boolean {
-    const provider = new MetaCloudProvider({
-      accessToken: process.env.META_SYSTEM_USER_TOKEN ?? 'verification-only',
-      appSecret: process.env.META_APP_SECRET ?? '',
-      verifyToken: process.env.META_WEBHOOK_VERIFY_TOKEN ?? '',
+  async verifySignature(rawBody: Buffer, signature: string | undefined): Promise<boolean> {
+    if (!signature) return false;
+    const parser = new MetaCloudProvider({
+      accessToken: 'verification-only',
+      appSecret: '',
+      verifyToken: '',
     });
-    return provider.verifySignature(rawBody, signature);
+    let payload: ParsedWebhook;
+    try {
+      payload = parser.parseWebhook(JSON.parse(rawBody.toString('utf8')));
+    } catch {
+      return false;
+    }
+
+    const phoneNumberIds = [...new Set([
+      payload.phoneNumberId,
+      ...payload.changes.map((change) => change.phoneNumberId),
+    ].filter((id): id is string => Boolean(id)))];
+    if (!phoneNumberIds.length) return this.verifyWithSecret(rawBody, signature, process.env.META_APP_SECRET ?? '');
+
+    const phones = await withPlatform((tx) =>
+      tx.select({ phoneNumberId: whatsappPhoneNumbers.phoneNumberId, tenantId: whatsappPhoneNumbers.tenantId })
+        .from(whatsappPhoneNumbers)
+        .where(inArray(whatsappPhoneNumbers.phoneNumberId, phoneNumberIds)),
+    );
+    if (phones.length !== phoneNumberIds.length) return false;
+    const tenantIds = [...new Set<string>(phones.map((phone: { tenantId: string }) => phone.tenantId))];
+    const appSecrets: string[] = await Promise.all(tenantIds.map((tenantId) => this.integrations.getMetaAppSecret(tenantId)));
+    const uniqueAppSecrets = [...new Set(appSecrets)];
+    return uniqueAppSecrets.length === 1 && this.verifyWithSecret(rawBody, signature, uniqueAppSecrets[0]);
+  }
+
+  private verifyWithSecret(rawBody: Buffer, signature: string, appSecret: string) {
+    if (!appSecret) return false;
+    return new MetaCloudProvider({
+      accessToken: 'verification-only',
+      appSecret,
+      verifyToken: '',
+    }).verifySignature(rawBody, signature);
   }
 
   async process(rawBody: Buffer): Promise<void> {
@@ -188,7 +225,7 @@ export class WebhookService {
               purchaseCount: salesRows.length,
               totalSpent: total,
               previousClassification: contact.classification as any,
-            });
+            }, tenantId!);
             await tx
               .update(contacts)
               .set({

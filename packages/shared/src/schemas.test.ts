@@ -4,6 +4,9 @@ import {
   contactUpdateSchema,
   financialSettingsSchema,
   financialTransactionSchema,
+  metaAppSecretSchema,
+  openAiModelsRequestSchema,
+  openAiSettingsSchema,
   oauthEmailVerificationSchema,
   userLocalePreferencesSchema,
 } from './schemas';
@@ -82,6 +85,18 @@ describe('oauthEmailVerificationSchema', () => {
           preferredCountry: 'CA',
           preferredCurrency: 'CAD',
         }).success).toBe(true);
+      });
+
+      describe('integration credential schemas', () => {
+        it('accepts a Meta App Secret without accepting extra fields', () => {
+          expect(metaAppSecretSchema.safeParse({ appSecret: 'meta-app-secret' }).success).toBe(true);
+          expect(metaAppSecretSchema.safeParse({ appSecret: '' }).success).toBe(false);
+        });
+
+        it('accepts an optional OpenAI key and a model id', () => {
+          expect(openAiSettingsSchema.safeParse({ apiKey: 'sk-test', model: 'gpt-4o-mini' }).success).toBe(true);
+          expect(openAiModelsRequestSchema.safeParse({}).success).toBe(true);
+        });
       });
 
       it.each(['HN', 'CU', 'VE'])('rejects excluded country %s', (country) => {

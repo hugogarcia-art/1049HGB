@@ -10,8 +10,10 @@ import { BinancePayBillingProvider } from '../billing/providers/binance.provider
 import { StripeBillingProvider } from '../billing/providers/stripe.provider';
 import { WhatsappBulkController } from './whatsapp-bulk.controller';
 import { WhatsappBulkService } from './whatsapp-bulk.service';
+import { IntegrationsModule } from '../integrations/integrations.module';
 
 @Module({
+  imports: [IntegrationsModule],
   controllers: [WhatsappBulkController],
   providers: [WhatsappBulkService, WorkspaceService, PaymentService, BillingAiService, QrBillingProvider, PayPalBillingProvider, BinancePayBillingProvider, StripeBillingProvider, BillingProviders, BillingService],
   exports: [WhatsappBulkService],

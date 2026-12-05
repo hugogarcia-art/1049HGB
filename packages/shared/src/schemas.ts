@@ -29,6 +29,19 @@ export const userLocalePreferencesSchema = z.object({
 
 export const localCurrencySchema = z.enum(AMERICAN_CURRENCY_CODES);
 
+export const metaAppSecretSchema = z.object({
+  appSecret: z.string().trim().min(1).max(256),
+});
+
+export const openAiModelsRequestSchema = z.object({
+  apiKey: z.string().trim().min(1).max(512).optional(),
+});
+
+export const openAiSettingsSchema = z.object({
+  apiKey: z.string().trim().min(1).max(512).optional(),
+  model: z.string().trim().min(1).max(100),
+});
+
 export const registerSchema = z.object({
   companyName: z.string().min(2).max(120),
   slug: z

@@ -1993,6 +1993,69 @@ body::before {
   line-height: 1.5;
 }
 
+.settings-integration-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.settings-integration-content {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 14px;
+}
+
+.settings-copy-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.settings-copy-field .input {
+  min-width: 0;
+  font-family: var(--font-mono, monospace);
+  font-size: 11px;
+}
+
+.settings-integration-status {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 42px;
+  padding: 9px 11px;
+  border: 1px solid var(--border-soft);
+  border-radius: 12px;
+  background: var(--glass);
+  font-size: 11px;
+}
+
+.settings-integration-status > span:first-child {
+  color: var(--muted);
+}
+
+.settings-token-field {
+  margin-top: 10px;
+}
+
+.settings-model-actions {
+  display: flex;
+  justify-content: flex-start;
+}
+
+.settings-integration-help {
+  margin: 0;
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 1.55;
+}
+
+.settings-integration-divider {
+  height: 1px;
+  background: var(--border-soft);
+}
+
 .finance-currency-filter {
   display: flex;
   align-items: center;
@@ -2059,6 +2122,15 @@ body::before {
   .settings-save-row .btn,
   .finance-currency-filter .select {
     width: 100%;
+  }
+
+  .settings-copy-field {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .settings-copy-field .btn {
+    justify-content: center;
   }
 }
 

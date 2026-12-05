@@ -7,11 +7,13 @@ import {
   Check,
   CircleCheck,
   CreditCard,
+  Copy,
   Download,
   FileText,
   FolderOpen,
   Globe2,
   Image as ImageIcon,
+  KeyRound,
   MapPin,
   MessageCircle,
   RefreshCw,
@@ -582,6 +584,16 @@ export function SettingsModule() {
   const status = useQuery({ queryKey: ['whatsapp-status'], queryFn: () => api.get<WaStatus>('/whatsapp/status') });
   const [preferredCountry, setPreferredCountry] = useState('BO');
   const [preferredCurrency, setPreferredCurrency] = useState('BOB');
+  const [metaAppSecret, setMetaAppSecret] = useState('');
+  const [openAiApiKey, setOpenAiApiKey] = useState('');
+  const [openAiModel, setOpenAiModel] = useState('');
+  const [availableModels, setAvailableModels] = useState<string[]>([]);
+  const [generatedWebhookToken, setGeneratedWebhookToken] = useState('');
+  const integrations = useQuery({
+    queryKey: ['integration-settings'],
+    queryFn: () => api.get<IntegrationSettings>('/integrations/settings'),
+  });
+  const isWorkspaceAdmin = Boolean(me.data?.isSuperAdmin || me.data?.role === 'admin');
 
   useEffect(() => {
     if (!me.data) return;
@@ -600,6 +612,64 @@ export function SettingsModule() {
     },
     onError: (error: Error) => notify(error.message, 'error'),
   });
+
+  useEffect(() => {
+    if (integrations.data?.openAi.model) setOpenAiModel(integrations.data.openAi.model);
+  }, [integrations.data?.openAi.model]);
+
+  const rotateWebhookToken = useMutation({
+    mutationFn: () => api.post<{ token: string; callbackUrl: string }>('/integrations/meta/webhook-token'),
+    onSuccess: (result) => {
+      setGeneratedWebhookToken(result.token);
+      queryClient.invalidateQueries({ queryKey: ['integration-settings'] });
+      notify('Token de verificación generado. Cópialo ahora; no se volverá a mostrar.', 'success');
+    },
+    onError: (error: Error) => notify(error.message, 'error'),
+  });
+
+  const saveMetaSecret = useMutation({
+    mutationFn: () => api.put('/integrations/meta/app-secret', { appSecret: metaAppSecret }),
+    onSuccess: () => {
+      setMetaAppSecret('');
+      queryClient.invalidateQueries({ queryKey: ['integration-settings'] });
+      notify('App Secret de Meta guardado de forma cifrada', 'success');
+    },
+    onError: (error: Error) => notify(error.message, 'error'),
+  });
+
+  const loadOpenAiModels = useMutation({
+    mutationFn: () => api.post<string[]>('/integrations/openai/models', {
+      ...(openAiApiKey.trim() ? { apiKey: openAiApiKey.trim() } : {}),
+    }),
+    onSuccess: (models) => {
+      setAvailableModels(models);
+      if (!models.includes(openAiModel)) setOpenAiModel('');
+      notify(`${models.length} modelos GPT disponibles`, 'success');
+    },
+    onError: (error: Error) => notify(error.message, 'error'),
+  });
+
+  const saveOpenAi = useMutation({
+    mutationFn: () => api.put<IntegrationSettings['openAi']>('/integrations/openai', {
+      ...(openAiApiKey.trim() ? { apiKey: openAiApiKey.trim() } : {}),
+      model: openAiModel,
+    }),
+    onSuccess: () => {
+      setOpenAiApiKey('');
+      queryClient.invalidateQueries({ queryKey: ['integration-settings'] });
+      notify('Configuración de OpenAI guardada', 'success');
+    },
+    onError: (error: Error) => notify(error.message, 'error'),
+  });
+
+  const copyToClipboard = async (value: string, label: string) => {
+    try {
+      await navigator.clipboard.writeText(value);
+      notify(`${label} copiado`, 'success');
+    } catch {
+      notify('No se pudo copiar. Selecciona y copia el texto manualmente.', 'error');
+    }
+  };
 
   const preferencesChanged = Boolean(me.data && (
     preferredCountry !== me.data.preferredCountry || preferredCurrency !== me.data.preferredCurrency
@@ -713,13 +783,165 @@ export function SettingsModule() {
             </div>
           ))}
           <div className="settings-security-note">
-            Las credenciales de Meta no se muestran aquí. La configuración de servidor se administra de forma segura fuera de esta pantalla.
+            Las credenciales guardadas en el espacio de trabajo se cifran y nunca se vuelven a mostrar.
           </div>
+        </Card>
+
+        <Card title="Webhook de Meta" subtitle="Recibe eventos de WhatsApp directamente en este espacio de trabajo" className="settings-card settings-integration-card">
+          {integrations.data ? (
+            <div className="settings-integration-content">
+              <div className="settings-card-intro">
+                <span className="settings-icon"><MessageCircle size={18} /></span>
+                <div>
+                  <strong>Conecta WhatsApp Cloud API</strong>
+                  <p>En Meta, configura esta URL como callback y pega el token de verificación que generes aquí.</p>
+                </div>
+              </div>
+              <Field label="URL de callback">
+                <div className="settings-copy-field">
+                  <input className="input" value={integrations.data.meta.callbackUrl} readOnly aria-label="URL de callback de Meta" />
+                  <button className="btn btn-sm" type="button" onClick={() => void copyToClipboard(integrations.data!.meta.callbackUrl, 'URL de callback')}>
+                    <Copy size={13} /> Copiar
+                  </button>
+                </div>
+              </Field>
+              <div className="settings-integration-status">
+                <span>Token de verificación</span>
+                <Pill color={integrations.data.meta.hasVerifyToken ? 'green' : 'orange'}>
+                  {integrations.data.meta.hasVerifyToken ? 'Configurado' : 'Pendiente'}
+                </Pill>
+              </div>
+              {generatedWebhookToken ? (
+                <Notice>
+                  <strong>Guarda este token ahora; solo se muestra una vez.</strong>
+                  <div className="settings-copy-field settings-token-field">
+                    <input className="input" value={generatedWebhookToken} readOnly aria-label="Token de verificación generado" />
+                    <button className="btn btn-sm" type="button" onClick={() => void copyToClipboard(generatedWebhookToken, 'Token')}>
+                      <Copy size={13} /> Copiar
+                    </button>
+                  </div>
+                </Notice>
+              ) : null}
+              <button
+                className="btn btn-primary"
+                type="button"
+                disabled={rotateWebhookToken.isPending}
+                onClick={() => {
+                  setGeneratedWebhookToken('');
+                  rotateWebhookToken.mutate();
+                }}
+              >
+                <KeyRound size={14} /> {rotateWebhookToken.isPending ? 'Generando…' : integrations.data.meta.hasVerifyToken ? 'Rotar mi token' : 'Generar mi token'}
+              </button>
+              <div className="settings-integration-divider" />
+              <div className="settings-integration-status">
+                <span>App Secret</span>
+                <Pill color={integrations.data.meta.appSecretSource === 'none' ? 'orange' : 'green'}>
+                  {integrations.data.meta.appSecretSource === 'workspace' ? 'Del espacio de trabajo' : integrations.data.meta.appSecretSource === 'server' ? 'Del servidor' : 'No configurado'}
+                </Pill>
+              </div>
+              {isWorkspaceAdmin ? (
+                <>
+                  <Field label="App Secret de Meta" help="Se cifra al guardar y no se puede recuperar desde la interfaz.">
+                    <input
+                      className="input"
+                      type="password"
+                      autoComplete="new-password"
+                      value={metaAppSecret}
+                      onChange={(event) => setMetaAppSecret(event.target.value)}
+                      placeholder="Pega el App Secret de tu aplicación"
+                    />
+                  </Field>
+                  <button className="btn" type="button" disabled={!metaAppSecret.trim() || saveMetaSecret.isPending} onClick={() => saveMetaSecret.mutate()}>
+                    {saveMetaSecret.isPending ? 'Guardando…' : 'Guardar App Secret'}
+                  </button>
+                </>
+              ) : (
+                <p className="settings-integration-help">Solo un administrador puede configurar el App Secret del espacio de trabajo.</p>
+              )}
+            </div>
+          ) : integrations.isError ? (
+            <Notice>{integrations.error instanceof Error ? integrations.error.message : 'No se pudo cargar la configuración de Meta.'}</Notice>
+          ) : <LoadingState label="Cargando configuración de Meta…" />}
+        </Card>
+
+        <Card title="OpenAI" subtitle="Usa una API key propia y elige un modelo GPT disponible" className="settings-card settings-integration-card">
+          {integrations.data ? (
+            <div className="settings-integration-content">
+              <div className="settings-card-intro">
+                <span className="settings-icon"><KeyRound size={18} /></span>
+                <div>
+                  <strong>Inteligencia artificial del espacio</strong>
+                  <p>La API key y el modelo se comparten con las herramientas de IA del espacio de trabajo.</p>
+                </div>
+              </div>
+              <div className="settings-integration-status">
+                <span>API key</span>
+                <Pill color={integrations.data.openAi.hasApiKey ? 'green' : 'orange'}>
+                  {integrations.data.openAi.keySource === 'workspace' ? 'Configurada aquí' : integrations.data.openAi.keySource === 'server' ? 'Configurada en servidor' : 'Pendiente'}
+                </Pill>
+              </div>
+              {isWorkspaceAdmin ? (
+                <>
+                  <Field label="API key de OpenAI" help="Se cifra al guardar. Déjalo vacío para conservar la clave actual.">
+                    <input
+                      className="input"
+                      type="password"
+                      autoComplete="new-password"
+                      value={openAiApiKey}
+                      onChange={(event) => setOpenAiApiKey(event.target.value)}
+                      placeholder={integrations.data.openAi.hasApiKey ? 'API key guardada · escribe solo para reemplazarla' : 'sk-…'}
+                    />
+                  </Field>
+                  <div className="settings-integration-status">
+                    <span>Modelo actual</span>
+                    <Pill>{integrations.data.openAi.model}</Pill>
+                  </div>
+                  <div className="settings-model-actions">
+                    <button className="btn" type="button" disabled={loadOpenAiModels.isPending} onClick={() => loadOpenAiModels.mutate()}>
+                      <RefreshCw size={13} /> {loadOpenAiModels.isPending ? 'Consultando…' : 'Cargar modelos disponibles'}
+                    </button>
+                  </div>
+                  {availableModels.length ? (
+                    <Field label="Modelo GPT">
+                      <select className="select" value={openAiModel} onChange={(event) => setOpenAiModel(event.target.value)}>
+                        <option value="">Selecciona un modelo</option>
+                        {availableModels.map((model) => <option key={model} value={model}>{model}</option>)}
+                      </select>
+                    </Field>
+                  ) : null}
+                  <button className="btn btn-primary" type="button" disabled={!openAiModel || saveOpenAi.isPending} onClick={() => saveOpenAi.mutate()}>
+                    {saveOpenAi.isPending ? 'Guardando…' : 'Guardar configuración de OpenAI'}
+                  </button>
+                  <div className="settings-integration-help">
+                    Se listan modelos de texto compatibles detectados para tu API key. ChatGPT Plus es un plan de ChatGPT, no un modelo de API.
+                  </div>
+                </>
+              ) : (
+                <p className="settings-integration-help">Solo un administrador puede cambiar la API key o el modelo de OpenAI del espacio de trabajo.</p>
+              )}
+            </div>
+          ) : integrations.isError ? (
+            <Notice>{integrations.error instanceof Error ? integrations.error.message : 'No se pudo cargar la configuración de OpenAI.'}</Notice>
+          ) : <LoadingState label="Cargando configuración de OpenAI…" />}
         </Card>
       </div>
     </>
   );
 }
+
+type IntegrationSettings = {
+  meta: {
+    callbackUrl: string;
+    hasVerifyToken: boolean;
+    appSecretSource: 'workspace' | 'server' | 'none';
+  };
+  openAi: {
+    hasApiKey: boolean;
+    keySource: 'workspace' | 'server' | 'none';
+    model: string;
+  };
+};
 
 /* ------------------------------ Facturación ----------------------------- */
 

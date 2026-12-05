@@ -1,17 +1,18 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { classifyContact, type ClassificationInput, type ClassificationResult } from '@sr/shared';
+import { IntegrationsService } from '../integrations/integrations.service';
 
 @Injectable()
 export class AiClassificationService {
   private readonly logger = new Logger(AiClassificationService.name);
 
-  async classify(input: ClassificationInput): Promise<ClassificationResult> {
-    const apiKey = process.env.OPENAI_API_KEY;
-    if (!apiKey) {
-      return classifyContact(input);
-    }
+  constructor(private readonly integrations: IntegrationsService) {}
 
+  async classify(input: ClassificationInput, tenantId: string): Promise<ClassificationResult> {
+    const fallback = classifyContact(input);
     try {
+      const { apiKey, model } = await this.integrations.getOpenAiCredentials(tenantId);
+      if (!apiKey) return fallback;
       const response = await fetch('https://api.openai.com/v1/chat/completions', {
         method: 'POST',
         headers: {
@@ -19,7 +20,7 @@ export class AiClassificationService {
           Authorization: `Bearer ${apiKey}`,
         },
         body: JSON.stringify({
-          model: process.env.OPENAI_MODEL ?? 'gpt-4o-mini',
+          model,
           temperature: 0.2,
           response_format: { type: 'json_object' },
           messages: [
@@ -54,7 +55,7 @@ export class AiClassificationService {
       };
     } catch (error) {
       this.logger.warn(`Fallo IA, usando reglas deterministas: ${(error as Error).message}`);
-      return classifyContact(input);
+      return fallback;
     }
   }
 }

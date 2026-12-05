@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { IntegrationsService } from '../integrations/integrations.service';
 
 export interface BillingRiskContext {
   tenantName: string;
@@ -148,20 +149,13 @@ export function fallbackRenewalMessage(context: RenewalMessageContext): string {
 export class BillingAiService {
   private readonly logger = new Logger(BillingAiService.name);
 
-  private apiKey(): string {
-    return (process.env.AI_API_KEY ?? process.env.OPENAI_API_KEY ?? '').trim();
-  }
+  constructor(private readonly integrations: IntegrationsService) {}
 
-  private model(): string {
-    return process.env.AI_MODEL ?? process.env.OPENAI_MODEL ?? 'gpt-4o-mini';
-  }
-
-  async generateRenewalMessage(context: RenewalMessageContext): Promise<RenewalMessage> {
+  async generateRenewalMessage(tenantId: string, context: RenewalMessageContext): Promise<RenewalMessage> {
     const fallback = fallbackRenewalMessage(context);
-    const apiKey = this.apiKey();
-    if (!apiKey) return { message: fallback, source: 'template' };
-
     try {
+      const { apiKey, model } = await this.integrations.getOpenAiCredentials(tenantId);
+      if (!apiKey) return { message: fallback, source: 'template' };
       const response = await fetch('https://api.openai.com/v1/chat/completions', {
         method: 'POST',
         headers: {
@@ -169,7 +163,7 @@ export class BillingAiService {
           Authorization: `Bearer ${apiKey}`,
         },
         body: JSON.stringify({
-          model: this.model(),
+          model,
           temperature: 0.3,
           response_format: { type: 'json_object' },
           messages: [
@@ -207,12 +201,11 @@ export class BillingAiService {
     }
   }
 
-  async explainRisk(context: BillingRiskContext): Promise<BillingRiskAssessment> {
+  async explainRisk(tenantId: string, context: BillingRiskContext): Promise<BillingRiskAssessment> {
     const base = assessChurnRisk(context);
-    const apiKey = this.apiKey();
-    if (!apiKey) return base;
-
     try {
+      const { apiKey, model } = await this.integrations.getOpenAiCredentials(tenantId);
+      if (!apiKey) return base;
       const response = await fetch('https://api.openai.com/v1/chat/completions', {
         method: 'POST',
         headers: {
@@ -220,7 +213,7 @@ export class BillingAiService {
           Authorization: `Bearer ${apiKey}`,
         },
         body: JSON.stringify({
-          model: this.model(),
+          model,
           temperature: 0.2,
           messages: [
             {

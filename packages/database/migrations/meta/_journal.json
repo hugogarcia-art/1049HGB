@@ -64,6 +64,13 @@
       "when": 1796476536914,
       "tag": "0008_careful_echo",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796478640463,
+      "tag": "0009_sad_sugar_man",
+      "breakpoints": true
     }
   ]
 }

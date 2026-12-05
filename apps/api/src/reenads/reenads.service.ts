@@ -16,6 +16,7 @@ import {
   withTenant,
 } from '@sr/database';
 import { MetaSocialService } from '../social/meta-social.service';
+import { IntegrationsService } from '../integrations/integrations.service';
 
 type SavePixelInput = { provider?: string; pixelId?: string; pixelCode?: string; isActive?: boolean };
 type GenerateCampaignInput = {
@@ -105,7 +106,7 @@ const OBJECTIVE_SETTINGS: Record<string, { optimizationGoal: string; billingEven
 @Injectable()
 export class ReenAdsService {
   private readonly logger = new Logger(ReenAdsService.name);
-  constructor(private readonly meta: MetaSocialService) {}
+  constructor(private readonly meta: MetaSocialService, private readonly integrations: IntegrationsService) {}
 
   private signMediaToken(tenantId: string, mediaId: string) {
     const secret = process.env.TOKEN_ENCRYPTION_KEY ?? process.env.JWT_SECRET;
@@ -331,16 +332,16 @@ export class ReenAdsService {
     return { name: base.slice(0, 80), variants };
   }
 
-  private async generateWithAi(prompt: string) {
-    const apiKey = (process.env.AI_API_KEY ?? process.env.OPENAI_API_KEY ?? '').trim();
+  private async generateWithAi(tenantId: string, prompt: string) {
     const fallback = this.fallbackGeneration(prompt);
-    if (!apiKey) return { ...fallback, generatedByAi: false };
     try {
+      const { apiKey, model } = await this.integrations.getOpenAiCredentials(tenantId);
+      if (!apiKey) return { ...fallback, generatedByAi: false };
       const res = await fetch('https://api.openai.com/v1/chat/completions', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
         body: JSON.stringify({
-          model: process.env.AI_MODEL ?? process.env.OPENAI_MODEL ?? 'gpt-4o-mini',
+          model,
           temperature: 0.4,
           response_format: { type: 'json_object' },
           messages: [
@@ -438,7 +439,7 @@ export class ReenAdsService {
 
     const image = await this.resolveImage(tenantId, assetMediaIds[0] ?? input.imageMediaId, input.imageUrl);
     if (!image.imageUrl) throw new BadRequestException('Debes enviar imageMediaId o imageUrl');
-    const ai = await this.generateWithAi(`${prompt}\nObjetivo de campaña: ${input.objective ?? 'OUTCOME_TRAFFIC'}. Formato: ${creativeType}.`);
+    const ai = await this.generateWithAi(tenantId, `${prompt}\nObjetivo de campaña: ${input.objective ?? 'OUTCOME_TRAFFIC'}. Formato: ${creativeType}.`);
     const targetUrl = cleanText(input.targetUrl, 2000) ?? null;
 
     const campaignId = await withTenant(tenantId, async (tx) => {

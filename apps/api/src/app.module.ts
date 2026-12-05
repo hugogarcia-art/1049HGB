@@ -29,9 +29,10 @@ import { ReenManagerModule } from './reenmanager/reenmanager.module';
 import { WhatsappBulkModule } from './whatsapp/whatsapp-bulk.module';
 import { FinanceController } from './finance/finance.controller';
 import { FinanceService } from './finance/finance.service';
+import { IntegrationsModule } from './integrations/integrations.module';
 
 @Module({
-  imports: [SocialModule, ReenManagerModule, WhatsappBulkModule],
+  imports: [SocialModule, ReenManagerModule, WhatsappBulkModule, IntegrationsModule],
   controllers: [AuthController, CrmController, WorkspaceController, WebhookController, BillingWebhookController, ReenAdsController, ReenAdsPublicController, FinanceController, HealthController],
   providers: [
     AuthService,

@@ -105,6 +105,32 @@ export const authEmailChallenges = pgTable(
   ],
 );
 
+export const userWebhookTokens = pgTable(
+  'user_webhook_tokens',
+  {
+    userId: uuid('user_id').primaryKey().references(() => users.id, { onDelete: 'cascade' }),
+    tenantId: uuid('tenant_id').notNull().references(() => tenants.id, { onDelete: 'cascade' }),
+    tokenHash: text('token_hash').notNull(),
+    ...timestamps(),
+  },
+  (table) => [
+    uniqueIndex('user_webhook_tokens_hash_unique').on(table.tokenHash),
+    index('user_webhook_tokens_tenant_idx').on(table.tenantId),
+  ],
+);
+
+export const workspaceIntegrationSettings = pgTable(
+  'workspace_integration_settings',
+  {
+    tenantId: uuid('tenant_id').primaryKey().references(() => tenants.id, { onDelete: 'cascade' }),
+    metaAppSecretEncrypted: text('meta_app_secret_encrypted'),
+    openAiApiKeyEncrypted: text('open_ai_api_key_encrypted'),
+    openAiModel: text('open_ai_model').notNull().default('gpt-4o-mini'),
+    updatedBy: uuid('updated_by').references(() => users.id, { onDelete: 'set null' }),
+    ...timestamps(),
+  },
+);
+
 export const roles = pgTable('roles', {
   id: uuid('id').primaryKey().defaultRandom(),
   tenantId: uuid('tenant_id'),

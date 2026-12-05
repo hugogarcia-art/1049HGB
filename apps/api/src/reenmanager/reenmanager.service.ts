@@ -5,6 +5,7 @@ import { BadRequestException, Injectable, Logger, NotFoundException, ServiceUnav
 import { and, desc, eq } from 'drizzle-orm';
 import { mediaFiles, socialContentItems, socialContentVariants, withTenant } from '@sr/database';
 import { MetaSocialService } from '../social/meta-social.service';
+import { IntegrationsService } from '../integrations/integrations.service';
 
 const PLACEMENTS = ['feed', 'post', 'instagram_feed', 'story', 'reel'] as const;
 type Placement = typeof PLACEMENTS[number];
@@ -44,7 +45,7 @@ function fallbackVariants(prompt: string, imageUrl?: string | null) {
 @Injectable()
 export class ReenManagerService {
   private readonly logger = new Logger(ReenManagerService.name);
-  constructor(private readonly meta: MetaSocialService) {}
+  constructor(private readonly meta: MetaSocialService, private readonly integrations: IntegrationsService) {}
 
   private storageRoot() { return process.env.STORAGE_LOCAL_DIR ?? './.data/uploads'; }
 
@@ -60,16 +61,16 @@ export class ReenManagerService {
     throw new BadRequestException('Debes enviar imageMediaId o imageUrl');
   }
 
-  private async generateWithAi(prompt: string, imageUrl?: string | null) {
-    const apiKey = (process.env.AI_API_KEY ?? process.env.OPENAI_API_KEY ?? '').trim();
+  private async generateWithAi(tenantId: string, prompt: string, imageUrl?: string | null) {
     const fallback = fallbackVariants(prompt, imageUrl);
-    if (!apiKey) return { variants: fallback, generatedByAi: false };
     try {
+      const { apiKey, model } = await this.integrations.getOpenAiCredentials(tenantId);
+      if (!apiKey) return { variants: fallback, generatedByAi: false };
       const response = await fetch('https://api.openai.com/v1/chat/completions', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
         body: JSON.stringify({
-          model: process.env.AI_MODEL ?? process.env.OPENAI_MODEL ?? 'gpt-4o-mini',
+          model,
           temperature: 0.4,
           response_format: { type: 'json_object' },
           messages: [
@@ -107,7 +108,7 @@ export class ReenManagerService {
   }
 
   private async generateVisual(tenantId: string, actorId: string, source: NonNullable<Awaited<ReturnType<typeof this.resolveImage>>['media']>, prompt: string) {
-    const apiKey = (process.env.AI_API_KEY ?? process.env.OPENAI_API_KEY ?? '').trim();
+    const { apiKey } = await this.integrations.getOpenAiCredentials(tenantId);
     if (!apiKey) {
       throw new ServiceUnavailableException('Configura AI_API_KEY para generar imágenes promocionales.');
     }
@@ -193,7 +194,7 @@ export class ReenManagerService {
     const finalImage = generatedVisual
       ? await this.resolveImage(tenantId, generatedVisual.id)
       : image;
-    const ai = await this.generateWithAi(prompt, finalImage.imageUrl);
+    const ai = await this.generateWithAi(tenantId, prompt, finalImage.imageUrl);
     const placements = normalizePlacements(input.placements);
     const itemId = await withTenant(tenantId, async (tx) => {
       const [item] = await tx.insert(socialContentItems).values({
