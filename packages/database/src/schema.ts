@@ -1113,6 +1113,42 @@ export const whatsappBulkRecipients = pgTable(
   ],
 );
 
+export const aiAgentConfigs = pgTable(
+  'ai_agent_configs',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantId: tenantRef().references(() => tenants.id, { onDelete: 'cascade' }),
+    enabled: boolean('enabled').notNull().default(false),
+    name: text('name').notNull().default('Agente de ventas IA'),
+    businessName: text('business_name'),
+    businessDescription: text('business_description'),
+    salesGoal: text('sales_goal'),
+    tone: text('tone').notNull().default('amable y profesional'),
+    language: text('language').notNull().default('es'),
+    instructions: text('instructions'),
+    welcomeMessage: text('welcome_message'),
+    fallbackMessage: text('fallback_message'),
+    handoffMessage: text('handoff_message'),
+    offHoursMessage: text('off_hours_message'),
+    autoReplyEnabled: boolean('auto_reply_enabled').notNull().default(true),
+    replyToFirstMessageOnly: boolean('reply_to_first_message_only').notNull().default(false),
+    requireOptIn: boolean('require_opt_in').notNull().default(false),
+    stopKeywords: jsonb('stop_keywords').$type<string[]>().default(['stop', 'baja', 'salir', 'cancelar', 'no gracias']),
+    handoffKeywords: jsonb('handoff_keywords').$type<string[]>().default(['humano', 'asesor', 'persona', 'agente']),
+    allowedMediaIds: jsonb('allowed_media_ids').$type<string[]>().default([]),
+    catalog: jsonb('catalog').$type<Array<Record<string, unknown>>>().default([]),
+    model: text('model'),
+    temperature: integer('temperature').notNull().default(30),
+    maxRepliesPerConversation: integer('max_replies_per_conversation').notNull().default(50),
+    metadata: jsonb('metadata').$type<Record<string, unknown>>(),
+    ...timestamps(),
+  },
+  (table) => [
+    index('ai_agent_configs_tenant_idx').on(table.tenantId),
+    unique('ai_agent_configs_tenant_uq').on(table.tenantId),
+  ],
+);
+
 /** Utilidad para migraciones RLS: todas las tablas con tenant_id. */
 export const TENANT_SCOPED_TABLES = [
   'tenant_memberships',
@@ -1158,6 +1194,7 @@ export const TENANT_SCOPED_TABLES = [
   'social_content_variants',
   'whatsapp_bulk_sends',
   'whatsapp_bulk_recipients',
+  'ai_agent_configs',
 ] as const;
 
 export const schema = {
@@ -1215,6 +1252,7 @@ export const schema = {
   socialContentVariants,
   whatsappBulkSends,
   whatsappBulkRecipients,
+  aiAgentConfigs,
 };
 
 export { sql };

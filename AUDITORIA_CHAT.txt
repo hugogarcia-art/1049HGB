@@ -1,0 +1,232 @@
+AUDITORIA DE CHAT Y HANDOFF TECNICO
+==================================
+
+Fecha de preparacion: 2026-12-11
+Repositorio: hugogarcia-art/1049HGB
+Directorio: C:\Users\JHOVANA\Desktop\ReenWhats
+Rama al momento de preparar el informe: main
+HEAD remoto/local verificado: c118511 - feat: add workspace Meta and OpenAI integrations
+
+PROPOSITO Y ALCANCE
+-------------------
+Este archivo resume el trabajo y las decisiones técnicas disponibles en esta
+conversación y en los checkpoints de sesión que la precedieron. Es un handoff
+para el próximo agente, no un registro literal de cada mensaje ni una auditoría
+de seguridad formal. Las descripciones históricas se basan en checkpoints y
+commits del repositorio. No se incluyen credenciales, contraseñas ni secretos.
+
+ESTADO DEL REPOSITORIO AL PREPARAR ESTE INFORME
+-----------------------------------------------
+La funcionalidad de Meta/OpenAI fue subida y desplegada en el commit c118511.
+El estado actual observado NO está limpio: hay cambios locales posteriores a
+ese commit que parecen corresponder a otra tarea, un agente de ventas IA.
+No se modificaron ni se descartaron esos cambios al crear este informe.
+
+Cambios ya presentes en el worktree:
+  Modificados:
+    apps/api/src/app.module.ts
+    apps/api/src/webhooks/webhook.service.ts
+    packages/database/src/migrations.generated.ts
+    packages/database/src/schema.ts
+    packages/shared/src/schemas.ts
+  Nuevos sin seguimiento:
+    apps/api/src/ai-agent/ai-agent.controller.ts
+    apps/api/src/ai-agent/ai-agent.module.ts
+    apps/api/src/ai-agent/ai-agent.service.ts
+    packages/database/migrations/0006_ai_agent_configs.sql
+
+ATENCION: la rama ya incluye migraciones hasta la 0009 (la configuración de
+integraciones se registró como 0009). La nueva migración sin seguimiento se
+llama 0006_ai_agent_configs.sql. Antes de continuar el trabajo del agente IA,
+revisar orden de migraciones, journal y migrations.generated.ts; no asumir que
+esa numeración es válida, no generar/ejecutar migraciones a ciegas y no incluir
+los cambios de IA en otro commit sin revisarlos. Tampoco descartar cambios
+locales de terceros.
+
+RESUMEN EJECUTIVO
+-----------------
+ReenWhats fue evolucionado en varios frentes: ReenManager y ReenAds, login
+social, CRM/finanzas/analítica, profesionalización visual, perfil y preferencias
+regionales. El trabajo más reciente implementó ajustes por espacio de trabajo
+(tenant) para Meta y OpenAI, se validó, se publicó a main y se comprobó en
+Render.
+
+Decisiones clave acordadas con el usuario:
+  - El token de verificación del webhook se genera por usuario; al rotarlo el
+    token anterior de ese usuario queda invalidado.
+  - El App Secret de Meta y la API key/modelo de OpenAI son compartidos por
+    espacio de trabajo.
+  - Los secretos deben cifrarse y no mostrarse en endpoints de lectura.
+  - Los modelos GPT se consultan en OpenAI para la API key configurada; GPT-5.3
+    solo aparece si esa cuenta realmente tiene acceso. ChatGPT Plus es un plan,
+    no un modelo de API.
+  - Las preferencias de país/moneda son personales, sin conversión monetaria
+    automática.
+  - En CRM, género es opcional y declarado, nunca inferido; el consentimiento
+    de marketing no se supone automáticamente.
+
+HISTORIAL DE TRABAJO (RESUMEN)
+-----------------------------
+
+1. ReenManager, autenticación y despliegues iniciales
+   - Se corrigieron fallos de migraciones repetidas en PostgreSQL/Render y el
+     inicio de sesión/cookies a través del proxy del mismo origen.
+   - Se corrigió el menú móvil.
+   - En ReenManager se arregló la lectura de contenido insertado dentro de una
+     transacción, se añadieron selección de página y edición de fotos mediante
+     IA. Stories/Reels se mantuvieron como vistas previas donde no había
+     publicación compatible.
+   - Hitos referenciados en los checkpoints: 4af40bc, 8d07915, 1e07b1c,
+     cb8bdff y b2a4031.
+
+2. ReenAds
+   - Se añadieron formatos/objetivos, cuentas y páginas, presupuesto,
+     ubicaciones Meta, mapa, variantes de copy y publicación orgánica separada.
+   - Se añadió selección de Bolivia como país, múltiples ubicaciones con radio
+     individual (máximo 25) y filtro de cuentas publicitarias en BOB.
+   - Checkpoints registran los commits 6aef977 y 24bb61c.
+   - Un checkpoint histórico dejó sin resolver un error "Internal server
+     error" al generar contenido, porque no se logró acceder al stack trace de
+     Render. No asumir que continúa ocurriendo: comprobar el estado actual si
+     el usuario retoma ese problema.
+
+3. Login social y verificación de correo
+   - Se añadió OAuth de Google/Facebook para enlazar usuarios existentes,
+     verificación de email al primer vínculo de Google con código de seis
+     dígitos mediante Resend y cambios de interfaz ("Crea tu cuenta gratis").
+   - El checkpoint asume que el login social no crea automáticamente una
+     empresa; confirmar con el usuario si pide registro social autónomo.
+   - Commit registrado: fcd524e.
+   - Variables que históricamente requerían configuración en Render:
+     GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, RESEND_API_KEY, AUTH_EMAIL_FROM,
+     WEB_URL y credenciales/callback de Facebook. No se verificó aquí el estado
+     actual de esas variables.
+
+4. CRM, finanzas y analítica
+   - Se añadieron/extendieron datos de ciudad y género voluntario, libro
+     financiero, preferencias regionales y consultas de Meta Ads.
+   - Se acordó como fórmula recomendada la ganancia neta: cobros de ventas
+     menos costos de producto, envíos, publicidad y otros egresos registrados;
+     capital disponible: saldo inicial + cobros recibidos - egresos pagados.
+   - Un checkpoint advirtió que la inversión real de Meta debía integrarse en
+     la utilidad neta sin duplicar gastos manuales, y que atribuir ventas a
+     campañas requería trabajo adicional. No se ha comprobado si se cerró esa
+     brecha en cambios posteriores.
+   - Commit destacado en la historia: 001e3d4.
+
+5. Profesionalización visual, animaciones, perfil y región
+   - Se refinaron componentes, accesibilidad, estados, animaciones y soporte
+     para movimiento reducido.
+   - Se rediseñaron tarjetas del perfil y de configuración.
+   - Se añadieron países americanos excluyendo Honduras, Cuba y Venezuela, y
+     preferencias personales de moneda local.
+   - Commits destacables: 85ae915, 8bbfa0c y 1907bb8.
+
+6. Integraciones de Meta y OpenAI (último trabajo desplegado)
+   - Se crearon tablas para tokens hash por usuario y credenciales de workspace.
+   - Se añadieron endpoints de configuración protegidos y pantallas para copiar
+     callback, generar/rotar token Meta, guardar App Secret, consultar modelos
+     GPT y seleccionar un modelo.
+   - Se cifran App Secret y API key con MetaSocialService (AES-256-GCM). El
+     token de verificación se guarda como SHA-256; se muestra únicamente al
+     generarlo.
+   - La validación POST del webhook resuelve phone_number_id al tenant y valida
+     X-Hub-Signature-256 con el secreto de ese tenant; conserva el secreto
+     global como fallback.
+   - Los servicios de clasificación, ReenManager, ReenAds, WhatsApp bulk y
+     Billing AI consumen la API key/modelo del workspace, con configuración
+     del servidor como fallback donde aplica.
+   - Migración añadida: packages/database/migrations/0009_sad_sugar_man.sql.
+   - Documentación de despliegue actualizada en docs/DEPLOYMENT.md.
+   - Commit: c118511 ("feat: add workspace Meta and OpenAI integrations").
+     Push a origin/main confirmado. No se creó PR.
+   - Verificaciones previas al push: build completo (incluyendo web), typecheck,
+     78/78 pruebas con `npm test -- --testTimeout=15000` y diff check.
+     Una primera ejecución de pruebas con el timeout por defecto tuvo un
+     timeout aislado en una prueba PGlite; al dar más tiempo pasaron todas.
+   - Render verificado después del push: web HTTP 200; API
+     /api/health HTTP 200; /api/integrations/settings sin sesión HTTP 401
+     (esperado); GET /api/webhooks/whatsapp sin parámetros HTTP 403 (esperado).
+     La primera llamada a health excedió el timeout de arranque en frío; el
+     reintento respondió 200.
+
+DETALLE TECNICO DE INTEGRACIONES
+-------------------------------
+Tablas:
+  user_webhook_tokens
+    user_id, tenant_id, token_hash y marcas de tiempo.
+  workspace_integration_settings
+    tenant_id, meta_app_secret_encrypted, open_ai_api_key_encrypted,
+    open_ai_model, updated_by y marcas de tiempo.
+
+Rutas agregadas:
+  GET  /api/integrations/settings
+  POST /api/integrations/meta/webhook-token
+  PUT  /api/integrations/meta/app-secret       (admin)
+  POST /api/integrations/openai/models         (admin)
+  PUT  /api/integrations/openai                (admin)
+  GET/POST /api/webhooks/whatsapp              (rutas existentes adaptadas)
+
+Archivos principales del último cambio:
+  apps/api/src/integrations/integrations.service.ts
+  apps/api/src/integrations/integrations.controller.ts
+  apps/api/src/integrations/integrations.module.ts
+  apps/api/src/webhooks/webhook.service.ts
+  apps/api/src/webhooks/webhook.controller.ts
+  apps/api/src/core/ai-classification.service.ts
+  apps/api/src/reenmanager/reenmanager.service.ts
+  apps/api/src/reenads/reenads.service.ts
+  apps/api/src/whatsapp/whatsapp-bulk.service.ts
+  apps/api/src/billing/billing-ai.service.ts
+  apps/web/src/components/modules/Operations.tsx
+  apps/web/src/app/globals.css
+  packages/database/src/schema.ts
+  packages/shared/src/schemas.ts
+  docs/DEPLOYMENT.md
+
+OPERACION Y CONFIGURACION DE RENDER
+-----------------------------------
+  - TOKEN_ENCRYPTION_KEY debe estar configurada y mantenerse estable. Cambiarla
+    sin migrar/re-cifrar secretos existentes impide descifrarlos.
+  - API_PUBLIC_URL debe ser el origen público de la API; el callback mostrado
+    se construye como /api/webhooks/whatsapp.
+  - Las claves configuradas en workspace se guardan cifradas. No se validó en
+    este chat que TOKEN_ENCRYPTION_KEY esté correctamente configurada en Render.
+  - Un admin debe guardar el App Secret de Meta y la API key de OpenAI en la
+    pantalla de Configuración para activar esos valores por workspace.
+  - La clave global AI_API_KEY/OPENAI_API_KEY y los modelos del servidor siguen
+    como fallback si el workspace no tiene valores propios.
+  - OpenAI Plus no se compra/selecciona desde esta pantalla; se necesita una
+    API key con facturación/acceso a modelos API.
+  - Al regenerar un token de webhook, actualizar inmediatamente el valor
+    correspondiente en Meta: el anterior se invalida.
+
+RIESGOS O VALIDACIONES FUTURAS
+------------------------------
+  1. La lista /v1/models no garantiza que todo modelo listado acepte
+     /v1/chat/completions ni los formatos exactos usados por todas las
+     funcionalidades. Si un modelo no es compatible, revisar el error de API
+     y validar capacidades antes de guardarlo o mostrarlo.
+  2. Meta debe tener configurado el mismo callback y verify token que muestra
+     Configuración. El App Secret del workspace debe pertenecer a la app que
+     firma esos webhooks.
+  3. Revisar los pendientes históricos de ReenAds y finanzas solo si el usuario
+     solicita continuar esas áreas; los checkpoints no acreditan que todos los
+     pendientes se hayan resuelto posteriormente.
+  4. No incluir cambios del agente IA presentes en el worktree dentro de un
+     commit de auditoría ni restaurarlos/eliminarlos sin autorización.
+
+INSTRUCCIONES PARA EL PROXIMO AGENTE
+------------------------------------
+  1. Leer este archivo y revisar `git status -sb` antes de editar.
+  2. HEAD esperado al momento de generar este informe: c118511. Comprobar si
+     otro agente/usuario cambió la rama desde entonces.
+  3. Preservar todos los cambios locales listados en la sección de estado.
+  4. Si continúa el módulo ai-agent, auditar primero el orden de migraciones:
+     el repositorio ya tiene 0009; la migración local 0006_ai_agent_configs.sql
+     es sospechosa y requiere resolver numbering/journal/snapshot/embedded SQL.
+  5. No volver a hacer deploy o commit de integraciones Meta/OpenAI: ya están
+     en main y Render confirmó las rutas.
+  6. No leer ni imprimir .env ni solicitar que se peguen secretos en el chat.
+
+FIN DEL INFORME

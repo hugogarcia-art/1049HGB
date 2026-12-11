@@ -114,6 +114,7 @@ async function isLatestMigrationSchemaComplete(): Promise<boolean> {
       AND to_regclass('public.social_content_variants') IS NOT NULL
       AND to_regclass('public.whatsapp_bulk_recipients') IS NOT NULL
       AND to_regclass('public.whatsapp_bulk_sends') IS NOT NULL
+      AND to_regclass('public.ai_agent_configs') IS NOT NULL
       AND to_regclass('public.users_public_id_seq') IS NOT NULL
       AND EXISTS (
         SELECT 1 FROM information_schema.columns

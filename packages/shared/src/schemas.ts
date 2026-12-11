@@ -238,6 +238,38 @@ export const whatsappBulkSendSchema = z.object({
   confirm: z.boolean().optional(),
 });
 
+export const aiAgentConfigSchema = z.object({
+  enabled: z.boolean().optional(),
+  name: z.string().trim().max(120).optional(),
+  businessName: z.string().trim().max(120).optional(),
+  businessDescription: z.string().trim().max(4000).optional(),
+  salesGoal: z.string().trim().max(1000).optional(),
+  tone: z.string().trim().max(120).optional(),
+  language: z.string().trim().max(20).optional(),
+  instructions: z.string().trim().max(8000).optional(),
+  welcomeMessage: z.string().trim().max(1000).optional(),
+  fallbackMessage: z.string().trim().max(1000).optional(),
+  handoffMessage: z.string().trim().max(1000).optional(),
+  offHoursMessage: z.string().trim().max(1000).optional(),
+  autoReplyEnabled: z.boolean().optional(),
+  replyToFirstMessageOnly: z.boolean().optional(),
+  requireOptIn: z.boolean().optional(),
+  stopKeywords: z.array(z.string().trim().max(40)).max(30).optional(),
+  handoffKeywords: z.array(z.string().trim().max(40)).max(30).optional(),
+  allowedMediaIds: z.array(z.string().uuid()).max(50).optional(),
+  catalog: z.array(z.object({
+    name: z.string().trim().max(120),
+    description: z.string().trim().max(1000).optional(),
+    price: z.union([z.string(), z.number()]).optional(),
+    currency: z.string().trim().max(10).optional(),
+    mediaId: z.string().uuid().optional(),
+    url: z.string().url().max(2000).optional(),
+  })).max(100).optional(),
+  model: z.string().trim().max(120).optional(),
+  temperature: z.number().int().min(0).max(100).optional(),
+  maxRepliesPerConversation: z.number().int().min(1).max(500).optional(),
+});
+
 export const campaignUpdateSchema = campaignCreateSchema.partial().extend({
   status: z.enum(CAMPAIGN_STATUSES).optional(),
 });

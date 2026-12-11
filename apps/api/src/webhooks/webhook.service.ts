@@ -19,11 +19,18 @@ import {
 import { MetaCloudProvider, type ParsedWebhook, type WebhookChange } from '@sr/whatsapp-provider';
 import { AiClassificationService } from '../core/ai-classification.service';
 import { IntegrationsService } from '../integrations/integrations.service';
+import { AiAgentService } from '../ai-agent/ai-agent.service';
+import { WorkspaceService } from '../core/workspace.service';
 
 @Injectable()
 export class WebhookService {
   private readonly logger = new Logger(WebhookService.name);
-  constructor(private readonly ai: AiClassificationService, private readonly integrations: IntegrationsService) {}
+  constructor(
+    private readonly ai: AiClassificationService,
+    private readonly integrations: IntegrationsService,
+    private readonly aiAgent: AiAgentService,
+    private readonly workspace: WorkspaceService,
+  ) {}
 
   async verification(query: { 'hub.mode'?: string; 'hub.verify_token'?: string; 'hub.challenge'?: string }): Promise<string | null> {
     if (await this.integrations.isWebhookTokenValid(query['hub.verify_token'])) {
@@ -248,6 +255,67 @@ export class WebhookService {
                 }
               }
               await tx.update(automationExecutions).set({ status: 'completed' }).where(eq(automationExecutions.id, execution.id));
+            }
+
+            // Respuesta automática del agente IA (24/7) dentro de la ventana de 24h iniciada por el cliente.
+            try {
+              const decision = await this.aiAgent.buildDecision({
+                tenantId: tenantId!,
+                contact,
+                conversationId: conversation.id,
+                incomingText: incoming.text ?? '',
+                phoneNumberId: numberId!,
+              });
+
+              if (decision?.markOptOut) {
+                await tx.update(contacts).set({ consentStatus: 'opted_out', updatedAt: new Date() }).where(eq(contacts.id, contact.id));
+              }
+
+              if (decision && (decision.reply || decision.actions?.length)) {
+                const { provider, phone } = await this.workspace.providerFor(tenantId!);
+                const targetPhone = phone?.phoneNumberId ?? numberId!;
+                const to = contact.phoneE164.replace(/^\+/, '');
+
+                const sendAndStore = async (kind: 'text' | 'image' | 'video' | 'audio' | 'document', bodyText?: string, mediaId?: string, caption?: string, filename?: string) => {
+                  let result: any;
+                  if (kind === 'text') {
+                    result = await provider.sendText({ phoneNumberId: targetPhone, to, body: bodyText ?? '' });
+                  } else {
+                    const { media, buffer } = await this.aiAgent.getMediaForSend(tenantId!, mediaId!);
+                    const uploaded = await provider.uploadMedia({ phoneNumberId: targetPhone, file: buffer, mimeType: media.mimeType, filename: media.filename });
+                    result = await provider.sendMedia({
+                      phoneNumberId: targetPhone,
+                      to,
+                      kind,
+                      media: { mediaId: uploaded.id, caption: caption ?? bodyText, filename: filename ?? media.filename },
+                    });
+                  }
+                  await tx.insert(messages).values({
+                    tenantId: tenantId!,
+                    conversationId: conversation.id,
+                    contactId: contact.id,
+                    wamid: result.providerMessageId,
+                    direction: 'outbound',
+                    type: kind,
+                    body: bodyText ?? caption ?? null,
+                    status: 'accepted',
+                    sentAt: new Date(result.acceptedAt),
+                  });
+                };
+
+                if (decision.reply) {
+                  await sendAndStore('text', decision.reply);
+                }
+                for (const action of decision.actions ?? []) {
+                  if (action.type === 'text') {
+                    if (action.text) await sendAndStore('text', action.text);
+                  } else if (action.mediaId) {
+                    await sendAndStore(action.type, action.caption, action.mediaId, action.caption, action.filename);
+                  }
+                }
+              }
+            } catch (error) {
+              this.logger.warn(`Agente IA no pudo responder a ${contact.phoneE164}: ${(error as Error).message}`);
             }
           }
   
