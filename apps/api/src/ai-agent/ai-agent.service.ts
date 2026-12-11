@@ -1,8 +1,8 @@
-﻿import { Injectable, Logger, ServiceUnavailableException } from '@nestjs/common';
+import { Injectable, Logger, ServiceUnavailableException } from '@nestjs/common';
 import { and, desc, eq } from 'drizzle-orm';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
-import { aiAgentConfigs, mediaFiles, messages, products, withTenant } from '@sr/database';
+import { aiAgentConfigs, contacts, conversations, mediaFiles, messages, notes, products, withTenant } from '@sr/database';
 
 type AgentAction = {
   type: 'text' | 'image' | 'video' | 'audio' | 'document';
@@ -105,6 +105,26 @@ export class AiAgentService {
       }
       const [row] = await tx.insert(aiAgentConfigs).values(values).returning();
       return row;
+    });
+  }
+
+  async enqueueInboundReply(input: { tenantId: string; contactId: string; conversationId: string; phoneNumberId: string; incomingText: string; inboundMessageId?: string }) {
+    const config = await this.getConfig(input.tenantId);
+    if (!config.enabled || !config.autoReplyEnabled) return { enqueued: false, reason: 'disabled' };
+    const payload = {
+      contactId: input.contactId,
+      conversationId: input.conversationId,
+      phoneNumberId: input.phoneNumberId,
+      incomingText: input.incomingText,
+      inboundMessageId: input.inboundMessageId ?? null,
+    };
+    return withTenant(input.tenantId, async (tx) => {
+      const { sql } = await import('drizzle-orm');
+      await tx.execute(sql`
+        INSERT INTO jobs (tenant_id, type, payload, status, run_at)
+        VALUES (${input.tenantId}::uuid, 'ai.agent.reply', ${JSON.stringify(payload)}::jsonb, 'pending', now())
+      `);
+      return { enqueued: true };
     });
   }
 
@@ -282,6 +302,39 @@ export class AiAgentService {
       markOptOut: Boolean(raw.markOptOut),
     };
   }
+
+  async preview(tenantId: string, input: { message: string; contactName?: string }) {
+    const config = await this.getConfig(tenantId);
+    const fakeContact = {
+      id: 'preview',
+      name: input.contactName || 'Cliente de prueba',
+      phoneE164: '+00000000000',
+      classification: 'new',
+      consentStatus: config.requireOptIn ? 'unknown' : 'opted_in',
+    };
+    // Reutiliza la lógica real pero sin conversación persistida: se arma historial vacío.
+    // Para preview forzamos evaluación directa.
+    const productRows = await this.getProductsForAgent(tenantId);
+    const allowedMedia = await this.getAllowedMedia(tenantId, config, productRows);
+    const systemPrompt = this.buildSystemPrompt(config, fakeContact, allowedMedia, productRows);
+    const llm = await this.callLlm(systemPrompt, '', input.message, config);
+    const decision = llm
+      ? this.sanitizeDecision(llm, allowedMedia, config)
+      : { reply: config.fallbackMessage ?? 'Gracias por escribirnos. ¿Podrías contarme qué producto te interesa?', actions: [] as AgentAction[] };
+    return {
+      ok: true,
+      configured: Boolean((process.env.AI_API_KEY ?? process.env.OPENAI_API_KEY ?? '').trim()),
+      decision,
+      used: {
+        products: productRows.length,
+        allowedMedia: allowedMedia.length,
+      },
+      note: (process.env.AI_API_KEY ?? process.env.OPENAI_API_KEY ?? '').trim()
+        ? 'Respuesta generada por IA (o fallback si el modelo falló). No se envió a WhatsApp.'
+        : 'No hay AI_API_KEY/OPENAI_API_KEY configurada: se devolvió fallback. No se envió a WhatsApp.',
+    };
+  }
+
 
   async getMediaForSend(tenantId: string, mediaId: string) {
     const [media] = await withTenant(tenantId, (tx) => tx.select().from(mediaFiles).where(and(eq(mediaFiles.tenantId, tenantId), eq(mediaFiles.id, mediaId))).limit(1));

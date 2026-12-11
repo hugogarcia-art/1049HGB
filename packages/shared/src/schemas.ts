@@ -281,6 +281,10 @@ export const productSchema = z.object({
   aiEnabled: z.boolean().optional(),
   mediaIds: z.array(z.string().uuid()).max(30).optional(),
 });
+export const aiAgentPreviewSchema = z.object({
+  message: z.string().trim().min(1).max(4000),
+  contactName: z.string().trim().max(120).optional(),
+});
 
 export const campaignUpdateSchema = campaignCreateSchema.partial().extend({
   status: z.enum(CAMPAIGN_STATUSES).optional(),

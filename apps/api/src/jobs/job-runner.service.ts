@@ -1,8 +1,9 @@
-import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
+﻿import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { sql } from 'drizzle-orm';
 import { withPlatform, withTenant } from '@sr/database';
 import { CrmService } from '../core/crm.service';
 import { WorkspaceService } from '../core/workspace.service';
+import { AiAgentService } from '../ai-agent/ai-agent.service';
 import { computeBackoffMs, isRetryableProviderError, retryMarker } from './job-utils';
 
 type ClaimedJob = {
@@ -15,9 +16,9 @@ type ClaimedJob = {
 
 /**
  * Worker basado en la tabla `jobs` (no requiere Redis).
- * Reclama trabajos de forma atómica, reutiliza el despachador real de
+ * Reclama trabajos de forma atÃ³mica, reutiliza el despachador real de
  * WorkspaceService y reprograma con backoff los errores de tasa de Meta.
- * Nunca reenvía un mensaje ya aceptado: los destinatarios y los WAMID
+ * Nunca reenvÃ­a un mensaje ya aceptado: los destinatarios y los WAMID
  * permanecen protegidos por unicidad en base de datos.
  */
 @Injectable()
@@ -32,14 +33,15 @@ export class JobRunnerService implements OnModuleInit, OnModuleDestroy {
   constructor(
     private readonly crm: CrmService,
     private readonly workspace: WorkspaceService,
+    private readonly aiAgent: AiAgentService,
   ) {}
 
   onModuleInit() {
     if (!this.enabled) {
-      this.logger.warn('QUEUE_ENABLED=false: worker de campañas desactivado');
+      this.logger.warn('QUEUE_ENABLED=false: worker de campaÃ±as desactivado');
       return;
     }
-    this.logger.log(`Worker de campañas activo (cada ${this.pollMs} ms, máx. ${this.maxAttempts} intentos)`);
+    this.logger.log(`Worker de campaÃ±as activo (cada ${this.pollMs} ms, mÃ¡x. ${this.maxAttempts} intentos)`);
     this.timer = setInterval(() => void this.tick(), this.pollMs);
     this.timer.unref?.();
     void this.tick();
@@ -113,6 +115,67 @@ export class JobRunnerService implements OnModuleInit, OnModuleDestroy {
         return;
       }
 
+      if (job.type === 'ai.agent.reply') {
+        const contactId = String(job.payload.contactId ?? '');
+        const conversationId = String(job.payload.conversationId ?? '');
+        const phoneNumberId = String(job.payload.phoneNumberId ?? '');
+        const incomingText = String(job.payload.incomingText ?? '');
+        if (!contactId || !conversationId) return void (await this.failTerminal(job, 'Trabajo ai.agent.reply incompleto'));
+
+        const rowRes: any = await withTenant(job.tenantId, (tx) => tx.execute(sql`
+          SELECT id, phone_e164, name, classification, consent_status FROM contacts WHERE id = ${contactId}::uuid AND tenant_id = ${job.tenantId}::uuid LIMIT 1
+        `));
+        const contactRow = (Array.isArray(rowRes) ? rowRes : rowRes?.rows ?? [])[0];
+        if (!contactRow) return void (await this.failTerminal(job, 'Contacto no encontrado para ai.agent.reply'));
+
+        const contact = {
+          id: String(contactRow.id),
+          phoneE164: String(contactRow.phone_e164),
+          name: contactRow.name,
+          classification: contactRow.classification,
+          consentStatus: contactRow.consent_status,
+        };
+        const decision = await this.aiAgent.buildDecision({ tenantId: job.tenantId, contact, conversationId, incomingText, phoneNumberId });
+        if (!decision) { await this.finish(job.id); return; }
+
+        if (decision.markOptOut) {
+          await withTenant(job.tenantId, (tx) => tx.execute(sql`UPDATE contacts SET consent_status='opted_out', updated_at=now() WHERE id=${contactId}::uuid AND tenant_id=${job.tenantId}::uuid`));
+        }
+        if (decision.handoff) {
+          await withTenant(job.tenantId, (tx) => tx.execute(sql`
+            INSERT INTO tasks (tenant_id, contact_id, title, status) VALUES (${job.tenantId}::uuid, ${contactId}::uuid, 'Cliente solicitó atención humana (Agente IA)', 'pending')
+          `));
+        }
+
+        if (decision.reply || (decision.actions?.length ?? 0) > 0) {
+          const { provider, phone } = await this.workspace.providerFor(job.tenantId);
+          const targetPhone = phone?.phoneNumberId ?? phoneNumberId;
+          const to = contact.phoneE164.replace(/^\+/, '');
+          const sendAndStore = async (kind: 'text' | 'image' | 'video' | 'audio' | 'document', bodyText?: string, mediaId?: string, caption?: string, filename?: string) => {
+            let result: any;
+            if (kind === 'text') {
+              result = await provider.sendText({ phoneNumberId: targetPhone, to, body: bodyText ?? '' });
+            } else {
+              const { media, buffer } = await this.aiAgent.getMediaForSend(job.tenantId, mediaId!);
+              const uploaded = await provider.uploadMedia({ phoneNumberId: targetPhone, file: buffer, mimeType: media.mimeType, filename: media.filename });
+              result = await provider.sendMedia({ phoneNumberId: targetPhone, to, kind, media: { mediaId: uploaded.id, caption: caption ?? bodyText, filename: filename ?? media.filename } });
+            }
+            await withTenant(job.tenantId, (tx) => tx.execute(sql`
+              INSERT INTO messages (tenant_id, conversation_id, contact_id, wamid, direction, type, body, status, sent_at)
+              VALUES (${job.tenantId}::uuid, ${conversationId}::uuid, ${contactId}::uuid, ${result.providerMessageId}, 'outbound', ${kind}, ${bodyText ?? caption ?? null}, 'accepted', ${new Date(result.acceptedAt).toISOString()}::timestamptz)
+            `));
+          };
+          if (decision.reply) await sendAndStore('text', decision.reply);
+          for (const action of decision.actions ?? []) {
+            if (action.type === 'text') { if (action.text) await sendAndStore('text', action.text); }
+            else if (action.mediaId) await sendAndStore(action.type, action.caption, action.mediaId, action.caption, action.filename);
+          }
+        }
+
+        await this.finish(job.id);
+        return;
+      }
+
       await this.failTerminal(job, `Tipo de trabajo desconocido: ${job.type}`);
     } catch (error) {
       const message = (error as Error).message;
@@ -176,6 +239,7 @@ export class JobRunnerService implements OnModuleInit, OnModuleDestroy {
         WHERE id = ${job.id}::uuid
       `),
     );
-    this.logger.error(`Trabajo ${job.id.slice(0, 8)} falló: ${reason}`);
+    this.logger.error(`Trabajo ${job.id.slice(0, 8)} fallÃ³: ${reason}`);
   }
 }
+

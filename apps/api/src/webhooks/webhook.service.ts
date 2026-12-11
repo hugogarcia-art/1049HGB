@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+﻿import { Injectable, Logger } from '@nestjs/common';
 import { createHash } from 'node:crypto';
 import { and, desc, eq, inArray } from 'drizzle-orm';
 import {
@@ -15,6 +15,7 @@ import {
   automationWorkflows,
   automationExecutions,
   tasks,
+  consentRecords,
 } from '@sr/database';
 import { MetaCloudProvider, type ParsedWebhook, type WebhookChange } from '@sr/whatsapp-provider';
 import { AiClassificationService } from '../core/ai-classification.service';
@@ -46,7 +47,7 @@ export class WebhookService {
     if (challenge) return challenge;
 
     // Meta permite configurar el webhook de WhatsApp con el App Secret como
-    // verify token. Se acepta como fallback para no depender de qué valor haya
+    // verify token. Se acepta como fallback para no depender de quÃ© valor haya
     // quedado guardado en el panel.
     if (process.env.META_APP_SECRET) {
       const fallback = new MetaCloudProvider({
@@ -124,7 +125,7 @@ export class WebhookService {
     );
 
     try {
-      // Un mismo payload puede traer varios `changes`, incluso de números
+      // Un mismo payload puede traer varios `changes`, incluso de nÃºmeros
       // distintos. Cada cambio se resuelve a su propio tenant.
       const changes: WebhookChange[] = payload.changes.length
         ? payload.changes
@@ -137,7 +138,7 @@ export class WebhookService {
 
       for (const change of changes) {
         // Eventos de coexistencia (history, smb_app_state_sync, account_update)
-        // no siempre traen mensajes ni un teléfono asociado. Se registran como
+        // no siempre traen mensajes ni un telÃ©fono asociado. Se registran como
         // recibidos, pero no deben provocar reintentos ni fallar el webhook.
         if (change.messages.length === 0 && change.statuses.length === 0) continue;
 
@@ -149,7 +150,7 @@ export class WebhookService {
           );
           tenantId = phone[0]?.tenantId ?? null;
         }
-        if (!tenantId) throw new Error('Número de teléfono no asociado a ningún tenant');
+        if (!tenantId) throw new Error('NÃºmero de telÃ©fono no asociado a ningÃºn tenant');
 
         await withTenant(tenantId, async (tx) => {
           const [phoneRow] = await tx.select().from(whatsappPhoneNumbers).where(eq(whatsappPhoneNumbers.phoneNumberId, numberId!)).limit(1);
@@ -257,7 +258,7 @@ export class WebhookService {
               await tx.update(automationExecutions).set({ status: 'completed' }).where(eq(automationExecutions.id, execution.id));
             }
 
-            // Respuesta automática del agente IA (24/7) dentro de la ventana de 24h iniciada por el cliente.
+            // Respuesta automatica del agente IA (24/7). Inmediata; si falla se encola para reintento.
             try {
               const decision = await this.aiAgent.buildDecision({
                 tenantId: tenantId!,
@@ -269,6 +270,10 @@ export class WebhookService {
 
               if (decision?.markOptOut) {
                 await tx.update(contacts).set({ consentStatus: 'opted_out', updatedAt: new Date() }).where(eq(contacts.id, contact.id));
+                await tx.insert(consentRecords).values({ tenantId: tenantId!, contactId: contact.id, status: 'opted_out', source: 'whatsapp_ai_agent', evidenceText: (incoming.text ?? '').slice(0, 500) } as any).catch(() => null);
+              }
+              if (decision?.handoff) {
+                await tx.insert(tasks).values({ tenantId: tenantId!, contactId: contact.id, title: 'Cliente solicito atencion humana (Agente IA)', status: 'pending' } as any).catch(() => null);
               }
 
               if (decision && (decision.reply || decision.actions?.length)) {
@@ -283,42 +288,27 @@ export class WebhookService {
                   } else {
                     const { media, buffer } = await this.aiAgent.getMediaForSend(tenantId!, mediaId!);
                     const uploaded = await provider.uploadMedia({ phoneNumberId: targetPhone, file: buffer, mimeType: media.mimeType, filename: media.filename });
-                    result = await provider.sendMedia({
-                      phoneNumberId: targetPhone,
-                      to,
-                      kind,
-                      media: { mediaId: uploaded.id, caption: caption ?? bodyText, filename: filename ?? media.filename },
-                    });
+                    result = await provider.sendMedia({ phoneNumberId: targetPhone, to, kind, media: { mediaId: uploaded.id, caption: caption ?? bodyText, filename: filename ?? media.filename } });
                   }
-                  await tx.insert(messages).values({
-                    tenantId: tenantId!,
-                    conversationId: conversation.id,
-                    contactId: contact.id,
-                    wamid: result.providerMessageId,
-                    direction: 'outbound',
-                    type: kind,
-                    body: bodyText ?? caption ?? null,
-                    status: 'accepted',
-                    sentAt: new Date(result.acceptedAt),
-                  });
+                  await tx.insert(messages).values({ tenantId: tenantId!, conversationId: conversation.id, contactId: contact.id, wamid: result.providerMessageId, direction: 'outbound', type: kind, body: bodyText ?? caption ?? null, status: 'accepted', sentAt: new Date(result.acceptedAt) } as any);
                 };
 
-                if (decision.reply) {
-                  await sendAndStore('text', decision.reply);
-                }
+                if (decision.reply) await sendAndStore('text', decision.reply);
                 for (const action of decision.actions ?? []) {
-                  if (action.type === 'text') {
-                    if (action.text) await sendAndStore('text', action.text);
-                  } else if (action.mediaId) {
-                    await sendAndStore(action.type, action.caption, action.mediaId, action.caption, action.filename);
-                  }
+                  if (action.type === 'text') { if (action.text) await sendAndStore('text', action.text); }
+                  else if (action.mediaId) await sendAndStore(action.type, action.caption, action.mediaId, action.caption, action.filename);
                 }
               }
             } catch (error) {
-              this.logger.warn(`Agente IA no pudo responder a ${contact.phoneE164}: ${(error as Error).message}`);
+              this.logger.warn(`Agente IA no pudo responder en linea a ${contact.phoneE164}: ${(error as Error).message}. Se encola reintento.`);
+              try {
+                await this.aiAgent.enqueueInboundReply({ tenantId: tenantId!, contactId: contact.id, conversationId: conversation.id, incomingText: incoming.text ?? '', phoneNumberId: numberId!, inboundMessageId: incoming.wamid ?? undefined });
+              } catch (queueError) {
+                this.logger.warn(`No se pudo encolar respuesta IA: ${(queueError as Error).message}`);
+              }
             }
           }
-  
+
           for (const update of change.statuses) {
             if (!update.wamid) continue;
             const rows = await tx.select().from(messages).where(eq(messages.wamid, update.wamid)).limit(1);
@@ -360,3 +350,4 @@ export class WebhookService {
     }
   }
 }
+
