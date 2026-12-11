@@ -577,6 +577,233 @@ export function TeamModule() {
 
 /* ----------------------------- Configuración ---------------------------- */
 
+/* ------------------------------ Agente IA ------------------------------ */
+
+type AiAgentConfig = {
+  enabled?: boolean;
+  name?: string;
+  businessName?: string | null;
+  businessDescription?: string | null;
+  salesGoal?: string | null;
+  tone?: string;
+  language?: string;
+  instructions?: string | null;
+  welcomeMessage?: string | null;
+  fallbackMessage?: string | null;
+  handoffMessage?: string | null;
+  autoReplyEnabled?: boolean;
+  replyToFirstMessageOnly?: boolean;
+  requireOptIn?: boolean;
+  stopKeywords?: string[];
+  handoffKeywords?: string[];
+  allowedMediaIds?: string[];
+  catalog?: Array<{ name: string; description?: string; price?: string | number; currency?: string; mediaId?: string; url?: string }>;
+  model?: string | null;
+  temperature?: number;
+  maxRepliesPerConversation?: number;
+};
+
+export function AiAgentModule() {
+  const { notify } = useToast();
+  const queryClient = useQueryClient();
+  const config = useQuery({ queryKey: ['ai-agent-config'], queryFn: () => api.get<AiAgentConfig>('/ai-agent/config') });
+  const media = useQuery({ queryKey: ['media'], queryFn: () => api.get<any[]>('/media') });
+  const [form, setForm] = useState<AiAgentConfig>({
+    enabled: false,
+    name: 'Agente de ventas IA',
+    businessName: '',
+    businessDescription: '',
+    salesGoal: '',
+    tone: 'amable y profesional',
+    language: 'es',
+    instructions: '',
+    welcomeMessage: '',
+    fallbackMessage: 'Gracias por escribirnos. ¿Qué producto te interesa?',
+    handoffMessage: 'Claro, te conecto con un asesor humano en breve.',
+    autoReplyEnabled: true,
+    replyToFirstMessageOnly: false,
+    requireOptIn: false,
+    stopKeywords: ['stop', 'baja', 'salir', 'cancelar'],
+    handoffKeywords: ['humano', 'asesor', 'persona', 'agente'],
+    allowedMediaIds: [],
+    catalog: [],
+    model: '',
+    temperature: 30,
+    maxRepliesPerConversation: 50,
+  });
+  const [catalogText, setCatalogText] = useState('[]');
+
+  useEffect(() => {
+    if (!config.data) return;
+    const next: AiAgentConfig = {
+      ...form,
+      ...config.data,
+      businessName: config.data.businessName ?? '',
+      businessDescription: config.data.businessDescription ?? '',
+      salesGoal: config.data.salesGoal ?? '',
+      instructions: config.data.instructions ?? '',
+      welcomeMessage: config.data.welcomeMessage ?? '',
+      fallbackMessage: config.data.fallbackMessage ?? 'Gracias por escribirnos. ¿Qué producto te interesa?',
+      handoffMessage: config.data.handoffMessage ?? 'Claro, te conecto con un asesor humano en breve.',
+      model: config.data.model ?? '',
+      stopKeywords: Array.isArray(config.data.stopKeywords) ? config.data.stopKeywords : [],
+      handoffKeywords: Array.isArray(config.data.handoffKeywords) ? config.data.handoffKeywords : [],
+      allowedMediaIds: Array.isArray(config.data.allowedMediaIds) ? config.data.allowedMediaIds : [],
+      catalog: Array.isArray(config.data.catalog) ? config.data.catalog : [],
+    };
+    setForm(next);
+    setCatalogText(JSON.stringify(Array.isArray(next.catalog) ? next.catalog : [], null, 2));
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [config.data]);
+
+  const save = useMutation({
+    mutationFn: () => {
+      let catalog: any[] = Array.isArray(form.catalog) ? form.catalog : [];
+      try {
+        const parsed = JSON.parse(catalogText || '[]');
+        if (Array.isArray(parsed)) catalog = parsed;
+      } catch {
+        throw new Error('El catálogo JSON no es válido');
+      }
+      return api.put('/ai-agent/config', {
+        ...form,
+        temperature: Number(form.temperature ?? 30),
+        maxRepliesPerConversation: Number(form.maxRepliesPerConversation ?? 50),
+        stopKeywords: (form.stopKeywords ?? []).map((s) => String(s).trim()).filter(Boolean),
+        handoffKeywords: (form.handoffKeywords ?? []).map((s) => String(s).trim()).filter(Boolean),
+        allowedMediaIds: form.allowedMediaIds ?? [],
+        catalog,
+      });
+    },
+    onSuccess: () => { notify('Configuración del agente guardada', 'success'); queryClient.invalidateQueries({ queryKey: ['ai-agent-config'] }); },
+    onError: (error: Error) => notify(error.message, 'error'),
+  });
+
+  const mediaItems = Array.isArray(media.data) ? media.data : [];
+
+  return (
+    <>
+      <PageHeading
+        eyebrow="Ventas automáticas"
+        title="Agente IA de WhatsApp"
+        description="Responde mensajes 24/7, vende por WhatsApp y puede enviar texto, imágenes, videos, audios, archivos y PDF usando tus medios."
+        actions={<button className="btn btn-primary" onClick={() => save.mutate()} disabled={save.isPending}>{save.isPending ? 'Guardando...' : 'Guardar configuración'}</button>}
+      />
+
+      <Notice>
+        El agente responde automáticamente a mensajes entrantes de WhatsApp (ventana de 24 horas de Meta). Para conectar WhatsApp usa la conexión oficial Meta Cloud API (Embedded Signup), no WhatsApp Web/QR no oficial.
+      </Notice>
+
+      <div className="grid-2">
+        <Card title="Estado y comportamiento" subtitle="Activa el agente y define cómo debe responder.">
+          {config.isLoading ? <LoadingState label="Cargando configuración..." /> : (
+            <div className="form-grid">
+              <Field label="Agente activo">
+                <label style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                  <input type="checkbox" checked={Boolean(form.enabled)} onChange={(e) => setForm({ ...form, enabled: e.target.checked })} />
+                  Habilitar agente IA
+                </label>
+              </Field>
+              <Field label="Auto-responder">
+                <label style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                  <input type="checkbox" checked={Boolean(form.autoReplyEnabled)} onChange={(e) => setForm({ ...form, autoReplyEnabled: e.target.checked })} />
+                  Responder automáticamente 24/7
+                </label>
+              </Field>
+              <Field label="Nombre del agente">
+                <input className="input" value={form.name ?? ''} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+              </Field>
+              <Field label="Idioma">
+                <input className="input" value={form.language ?? 'es'} onChange={(e) => setForm({ ...form, language: e.target.value })} placeholder="es" />
+              </Field>
+              <Field label="Tono">
+                <input className="input" value={form.tone ?? ''} onChange={(e) => setForm({ ...form, tone: e.target.value })} placeholder="amable y profesional" />
+              </Field>
+              <Field label="Modelo (opcional)" help="Si está vacío usa el modelo configurado en el servidor.">
+                <input className="input" value={form.model ?? ''} onChange={(e) => setForm({ ...form, model: e.target.value })} placeholder="gpt-4o-mini" />
+              </Field>
+              <Field label="Máx. respuestas por conversación">
+                <input className="input" type="number" min={1} max={500} value={form.maxRepliesPerConversation ?? 50} onChange={(e) => setForm({ ...form, maxRepliesPerConversation: Number(e.target.value) })} />
+              </Field>
+              <Field label="Temperatura (0-100)">
+                <input className="input" type="number" min={0} max={100} value={form.temperature ?? 30} onChange={(e) => setForm({ ...form, temperature: Number(e.target.value) })} />
+              </Field>
+              <Field label="Reglas">
+                <div style={{ display: 'grid', gap: 8 }}>
+                  <label style={{ display: 'flex', gap: 8, alignItems: 'center' }}><input type="checkbox" checked={Boolean(form.replyToFirstMessageOnly)} onChange={(e) => setForm({ ...form, replyToFirstMessageOnly: e.target.checked })} />Responder solo primer mensaje</label>
+                  <label style={{ display: 'flex', gap: 8, alignItems: 'center' }}><input type="checkbox" checked={Boolean(form.requireOptIn)} onChange={(e) => setForm({ ...form, requireOptIn: e.target.checked })} />Exigir opt-in antes de vender</label>
+                </div>
+              </Field>
+              <Field label="Palabras STOP (coma)" full>
+                <input className="input" value={(form.stopKeywords ?? []).join(', ')} onChange={(e) => setForm({ ...form, stopKeywords: e.target.value.split(',').map((s) => s.trim()).filter(Boolean) })} />
+              </Field>
+              <Field label="Palabras para derivar a humano (coma)" full>
+                <input className="input" value={(form.handoffKeywords ?? []).join(', ')} onChange={(e) => setForm({ ...form, handoffKeywords: e.target.value.split(',').map((s) => s.trim()).filter(Boolean) })} />
+              </Field>
+            </div>
+          )}
+        </Card>
+
+        <Card title="Conocimiento de ventas" subtitle="Información que usa el agente para vender.">
+          <div className="form-grid">
+            <Field label="Nombre del negocio">
+              <input className="input" value={form.businessName ?? ''} onChange={(e) => setForm({ ...form, businessName: e.target.value })} />
+            </Field>
+            <Field label="Objetivo de venta">
+              <input className="input" value={form.salesGoal ?? ''} onChange={(e) => setForm({ ...form, salesGoal: e.target.value })} placeholder="Cerrar ventas, agendar llamadas, etc." />
+            </Field>
+            <Field label="Descripción del negocio" full>
+              <textarea className="textarea" rows={4} value={form.businessDescription ?? ''} onChange={(e) => setForm({ ...form, businessDescription: e.target.value })} />
+            </Field>
+            <Field label="Instrucciones del agente" full>
+              <textarea className="textarea" rows={5} value={form.instructions ?? ''} onChange={(e) => setForm({ ...form, instructions: e.target.value })} placeholder="Qué vender, precios, objeciones, cuándo derivar a humano..." />
+            </Field>
+            <Field label="Mensaje de bienvenida" full>
+              <textarea className="textarea" rows={2} value={form.welcomeMessage ?? ''} onChange={(e) => setForm({ ...form, welcomeMessage: e.target.value })} />
+            </Field>
+            <Field label="Mensaje fallback" full>
+              <textarea className="textarea" rows={2} value={form.fallbackMessage ?? ''} onChange={(e) => setForm({ ...form, fallbackMessage: e.target.value })} />
+            </Field>
+            <Field label="Mensaje de derivación a humano" full>
+              <textarea className="textarea" rows={2} value={form.handoffMessage ?? ''} onChange={(e) => setForm({ ...form, handoffMessage: e.target.value })} />
+            </Field>
+          </div>
+        </Card>
+      </div>
+
+      <div className="grid-2" style={{ marginTop: 18 }}>
+        <Card title="Medios permitidos" subtitle="Selecciona archivos que el agente puede enviar (imagen, video, audio, PDF/documento).">
+          {media.isLoading ? <LoadingState label="Cargando medios..." /> : mediaItems.length === 0 ? <EmptyState title="Sin medios" description="Sube archivos en 'Archivos multimedia' y luego selecciónalos aquí." /> : (
+            <div style={{ display: 'grid', gap: 8, maxHeight: 320, overflow: 'auto' }}>
+              {mediaItems.map((m: any) => {
+                const checked = (form.allowedMediaIds ?? []).includes(m.id);
+                return (
+                  <label key={m.id} style={{ display: 'flex', gap: 10, alignItems: 'flex-start', padding: '8px 0', borderBottom: '1px solid var(--line)' }}>
+                    <input type="checkbox" checked={checked} onChange={(e) => {
+                      const ids = new Set(form.allowedMediaIds ?? []);
+                      if (e.target.checked) ids.add(m.id); else ids.delete(m.id);
+                      setForm({ ...form, allowedMediaIds: Array.from(ids) });
+                    }} />
+                    <div>
+                      <div style={{ fontWeight: 600 }}>{m.filename || m.id}</div>
+                      <div style={{ fontSize: 12, color: 'var(--muted)' }}>{m.kind || 'archivo'} · {m.mimeType || ''}</div>
+                    </div>
+                  </label>
+                );
+              })}
+            </div>
+          )}
+        </Card>
+
+        <Card title="Catálogo (JSON)" subtitle="Productos/servicios que el agente puede ofrecer. Puedes incluir mediaId.">
+          <textarea className="textarea" rows={16} value={catalogText} onChange={(e) => setCatalogText(e.target.value)} />
+          <div className="field-help">Ejemplo: {'[{"name":"Plan Pro","price":"99","currency":"BOB","description":"Incluye soporte","mediaId":"uuid-opcional"}]'}</div>
+        </Card>
+      </div>
+    </>
+  );
+}
+
 export function SettingsModule() {
   const { notify } = useToast();
   const queryClient = useQueryClient();

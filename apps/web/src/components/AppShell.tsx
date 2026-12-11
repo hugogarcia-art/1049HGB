@@ -24,7 +24,7 @@ import { RemarketingModule } from './modules/Remarketing';
 import { AutomationsModule } from './modules/Automations';
 import { SegmentsModule } from './modules/Segments';
 import { AnalyticsModule } from './modules/Analytics';
-import { MediaModule, WhatsappModule, TeamModule, SettingsModule, BillingModule } from './modules/Operations';
+import { MediaModule, WhatsappModule, TeamModule, SettingsModule, BillingModule, AiAgentModule } from './modules/Operations';
 import { ProfileModule } from './modules/Profile';
 import { ReenAdsModule } from './modules/ReenAds';
 import { ReenManagerModule } from './modules/ReenManager';
@@ -96,6 +96,8 @@ export function AppShell({ section, initialSearch = '', initialSegment = '' }: {
         return <MediaModule />;
       case 'whatsapp':
         return <WhatsappModule />;
+      case 'agente-ia':
+        return <AiAgentModule />;
       case 'equipo':
         return <TeamModule />;
       case 'configuracion':
