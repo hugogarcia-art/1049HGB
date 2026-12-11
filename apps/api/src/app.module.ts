@@ -31,9 +31,10 @@ import { FinanceController } from './finance/finance.controller';
 import { FinanceService } from './finance/finance.service';
 import { IntegrationsModule } from './integrations/integrations.module';
 import { AiAgentModule } from './ai-agent/ai-agent.module';
+import { ProductsModule } from './products/products.module';
 
 @Module({
-  imports: [SocialModule, ReenManagerModule, WhatsappBulkModule, IntegrationsModule, AiAgentModule],
+  imports: [SocialModule, ReenManagerModule, WhatsappBulkModule, IntegrationsModule, AiAgentModule, ProductsModule],
   controllers: [AuthController, CrmController, WorkspaceController, WebhookController, BillingWebhookController, ReenAdsController, ReenAdsPublicController, FinanceController, HealthController],
   providers: [
     AuthService,

@@ -804,6 +804,113 @@ export function AiAgentModule() {
   );
 }
 
+
+/* ------------------------------ Productos IA --------------------------- */
+
+type Product = { id: string; name: string; sku?: string | null; description?: string | null; details?: string | null; price?: string | null; currency?: string; active?: boolean; aiEnabled?: boolean; mediaIds?: string[] };
+
+export function ProductsModule() {
+  const { notify } = useToast();
+  const qc = useQueryClient();
+  const productsQ = useQuery({ queryKey: ['products'], queryFn: () => api.get<Product[]>('/products') });
+  const mediaQ = useQuery({ queryKey: ['media'], queryFn: () => api.get<any[]>('/media') });
+  const [open, setOpen] = useState(false);
+  const [editing, setEditing] = useState<Product | null>(null);
+  const [form, setForm] = useState<any>({ name: '', sku: '', description: '', details: '', price: '', currency: 'BOB', active: true, aiEnabled: true, mediaIds: [] });
+
+  const reset = () => { setEditing(null); setForm({ name: '', sku: '', description: '', details: '', price: '', currency: 'BOB', active: true, aiEnabled: true, mediaIds: [] }); };
+  const save = useMutation({
+    mutationFn: () => editing ? api.patch(`/products/${editing.id}`, form) : api.post('/products', form),
+    onSuccess: () => { notify('Producto guardado', 'success'); qc.invalidateQueries({ queryKey: ['products'] }); setOpen(false); reset(); },
+    onError: (e: Error) => notify(e.message, 'error'),
+  });
+  const remove = useMutation({
+    mutationFn: (id: string) => api.delete(`/products/${id}`),
+    onSuccess: () => { notify('Producto eliminado', 'success'); qc.invalidateQueries({ queryKey: ['products'] }); },
+    onError: (e: Error) => notify(e.message, 'error'),
+  });
+  const upload = useMutation({
+    mutationFn: async (file: File) => {
+      const up: any = await api.upload('/media', file, { kind: file.type.startsWith('image/') ? 'image' : file.type.startsWith('video/') ? 'video' : 'document' });
+      return up;
+    },
+    onSuccess: (up: any) => { qc.invalidateQueries({ queryKey: ['media'] }); setForm((f: any) => ({ ...f, mediaIds: Array.from(new Set([...(f.mediaIds || []), up.id])) })); notify('Archivo cargado y asociado al producto', 'success'); },
+    onError: (e: Error) => notify(e.message, 'error'),
+  });
+
+  const items = Array.isArray(productsQ.data) ? productsQ.data : [];
+  const mediaItems = Array.isArray(mediaQ.data) ? mediaQ.data : [];
+  const words = String(form.details || '').trim() ? String(form.details || '').trim().split(/\s+/).length : 0;
+
+  return (
+    <>
+      <PageHeading eyebrow="Catálogo para IA" title="Productos" description="Carga productos con imágenes, videos, PDF y detalles largos para que el agente IA los use al vender por WhatsApp." actions={<button className="btn btn-primary" onClick={() => { reset(); setOpen(true); }}>Nuevo producto</button>} />
+      <Notice>El agente IA usa los productos activos marcados como “Usar en IA”. Puedes cargar medios (imagen/video/PDF) y asociarlos al producto. El campo detalles admite más de 10.000 palabras.</Notice>
+      <Card title="Productos" subtitle={productsQ.isLoading ? 'Cargando...' : `${items.length} producto(s)`}>
+        {productsQ.isLoading ? <LoadingState label="Cargando productos..." /> : items.length === 0 ? <EmptyState title="Sin productos" description="Crea un producto para que el agente IA tenga catálogo real." action={<button className="btn btn-primary" onClick={() => { reset(); setOpen(true); }}>Crear producto</button>} /> : (
+          <div className="table-wrap"><table className="table"><thead><tr><th>Nombre</th><th>Precio</th><th>Medios</th><th>IA</th><th>Estado</th><th></th></tr></thead><tbody>
+            {items.map((p) => (
+              <tr key={p.id}>
+                <td><div style={{ fontWeight: 600 }}>{p.name}</div><div style={{ color: 'var(--muted)', fontSize: 12 }}>{p.sku || '—'}</div></td>
+                <td>{p.price ? `${p.price} ${p.currency || ''}` : '—'}</td>
+                <td>{Array.isArray(p.mediaIds) ? p.mediaIds.length : 0}</td>
+                <td><Pill color={p.aiEnabled ? 'green' : 'gray'}>{p.aiEnabled ? 'Sí' : 'No'}</Pill></td>
+                <td><Pill color={p.active ? 'blue' : 'gray'}>{p.active ? 'Activo' : 'Inactivo'}</Pill></td>
+                <td style={{ display: 'flex', gap: 8 }}>
+                  <button className="btn btn-sm" onClick={() => { setEditing(p); setForm({ name: p.name||'', sku: p.sku||'', description: p.description||'', details: p.details||'', price: p.price||'', currency: p.currency||'BOB', active: p.active!==false, aiEnabled: p.aiEnabled!==false, mediaIds: p.mediaIds||[] }); setOpen(true); }}>Editar</button>
+                  <button className="btn btn-sm" onClick={() => { if (confirm('¿Eliminar producto?')) remove.mutate(p.id); }}>Eliminar</button>
+                </td>
+              </tr>
+            ))}
+          </tbody></table></div>
+        )}
+      </Card>
+
+      {open ? (
+        <Modal title={editing ? 'Editar producto' : 'Nuevo producto'} subtitle="Información y medios que el agente IA puede usar para vender." onClose={() => { setOpen(false); reset(); }} width={980}>
+          <div className="form-grid">
+            <Field label="Nombre"><input className="input" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></Field>
+            <Field label="SKU"><input className="input" value={form.sku} onChange={(e) => setForm({ ...form, sku: e.target.value })} /></Field>
+            <Field label="Precio"><input className="input" value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} /></Field>
+            <Field label="Moneda"><input className="input" value={form.currency} onChange={(e) => setForm({ ...form, currency: e.target.value.toUpperCase() })} /></Field>
+            <Field label="Descripción corta" full><textarea className="textarea" rows={3} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} /></Field>
+            <Field label={`Detalles largos para IA (${words.toLocaleString()} palabras)`} full help="Pega aquí ficha completa, beneficios, objeciones, políticas, FAQs, etc. (soporta más de 10.000 palabras).">
+              <textarea className="textarea" rows={14} value={form.details} onChange={(e) => setForm({ ...form, details: e.target.value })} />
+            </Field>
+            <Field label="Opciones">
+              <div style={{ display: 'grid', gap: 8 }}>
+                <label style={{ display: 'flex', gap: 8, alignItems: 'center' }}><input type="checkbox" checked={!!form.active} onChange={(e) => setForm({ ...form, active: e.target.checked })} />Producto activo</label>
+                <label style={{ display: 'flex', gap: 8, alignItems: 'center' }}><input type="checkbox" checked={!!form.aiEnabled} onChange={(e) => setForm({ ...form, aiEnabled: e.target.checked })} />Usar en agente IA</label>
+              </div>
+            </Field>
+            <Field label="Cargar archivo (imagen/video/PDF)" help="Se sube a Archivos multimedia y se asocia a este producto.">
+              <input className="input" type="file" accept="image/*,video/*,application/pdf" onChange={(e) => { const f = e.target.files?.[0]; if (f) upload.mutate(f); e.currentTarget.value=''; }} />
+            </Field>
+            <Field label="Medios asociados al producto" full>
+              <div style={{ display: 'grid', gap: 8, maxHeight: 260, overflow: 'auto', border: '1px solid var(--line)', borderRadius: 10, padding: 10 }}>
+                {mediaItems.length === 0 ? <div style={{ color: 'var(--muted)' }}>No hay medios cargados todavía.</div> : mediaItems.map((m: any) => {
+                  const checked = (form.mediaIds || []).includes(m.id);
+                  return <label key={m.id} style={{ display: 'flex', gap: 10, alignItems: 'flex-start' }}>
+                    <input type="checkbox" checked={checked} onChange={(e) => {
+                      const ids = new Set(form.mediaIds || []);
+                      if (e.target.checked) ids.add(m.id); else ids.delete(m.id);
+                      setForm({ ...form, mediaIds: Array.from(ids) });
+                    }} />
+                    <div><div style={{ fontWeight: 600 }}>{m.filename || m.id}</div><div style={{ fontSize: 12, color: 'var(--muted)' }}>{m.kind || 'archivo'} · {m.mimeType || ''}</div></div>
+                  </label>;
+                })}
+              </div>
+            </Field>
+            <div className="full" style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+              <button className="btn" type="button" onClick={() => { setOpen(false); reset(); }}>Cancelar</button>
+              <button className="btn btn-primary" type="button" disabled={save.isPending || !String(form.name || '').trim()} onClick={() => save.mutate()}>{save.isPending ? 'Guardando...' : 'Guardar producto'}</button>
+            </div>
+          </div>
+        </Modal>
+      ) : null}
+    </>
+  );
+}
 export function SettingsModule() {
   const { notify } = useToast();
   const queryClient = useQueryClient();

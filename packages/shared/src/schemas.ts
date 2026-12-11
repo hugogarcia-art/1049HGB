@@ -270,6 +270,18 @@ export const aiAgentConfigSchema = z.object({
   maxRepliesPerConversation: z.number().int().min(1).max(500).optional(),
 });
 
+export const productSchema = z.object({
+  name: z.string().trim().min(1).max(200),
+  sku: z.string().trim().max(120).optional(),
+  description: z.string().trim().max(4000).optional(),
+  details: z.string().trim().max(120000).optional(), // > 10000 palabras
+  price: z.union([z.string(), z.number()]).optional(),
+  currency: z.string().trim().max(10).optional(),
+  active: z.boolean().optional(),
+  aiEnabled: z.boolean().optional(),
+  mediaIds: z.array(z.string().uuid()).max(30).optional(),
+});
+
 export const campaignUpdateSchema = campaignCreateSchema.partial().extend({
   status: z.enum(CAMPAIGN_STATUSES).optional(),
 });

@@ -1,8 +1,8 @@
 ﻿import { Injectable, Logger, ServiceUnavailableException } from '@nestjs/common';
-import { and, asc, desc, eq } from 'drizzle-orm';
+import { and, desc, eq } from 'drizzle-orm';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
-import { aiAgentConfigs, conversations, mediaFiles, messages, withTenant } from '@sr/database';
+import { aiAgentConfigs, mediaFiles, messages, products, withTenant } from '@sr/database';
 
 type AgentAction = {
   type: 'text' | 'image' | 'video' | 'audio' | 'document';
@@ -155,8 +155,9 @@ export class AiAgentService {
       return { reply: config.handoffMessage ?? 'Te conectaré con un asesor para seguir ayudándote.', actions: [], handoff: true };
     }
 
-    const allowedMedia = await this.getAllowedMedia(ctx.tenantId, (config.allowedMediaIds as string[]) ?? []);
-    const systemPrompt = this.buildSystemPrompt(config, ctx.contact, allowedMedia);
+    const productRows = await this.getProductsForAgent(ctx.tenantId);
+    const allowedMedia = await this.getAllowedMedia(ctx.tenantId, config, productRows);
+    const systemPrompt = this.buildSystemPrompt(config, ctx.contact, allowedMedia, productRows);
     const transcript = history
       .reverse()
       .map((m: any) => `${m.direction === 'inbound' ? 'Cliente' : 'Agente'}: ${m.body ?? `[${m.type}]`}`)
@@ -167,21 +168,39 @@ export class AiAgentService {
     return { reply: config.fallbackMessage ?? 'Gracias por escribirnos. ¿Podrías contarme qué producto te interesa?', actions: [] };
   }
 
-  private async getAllowedMedia(tenantId: string, ids: string[]) {
-    if (!ids.length) return [];
+  private async getProductsForAgent(tenantId: string) {
     return withTenant(tenantId, (tx) =>
+      tx.select().from(products).where(and(eq(products.tenantId, tenantId), eq(products.active, true), eq(products.aiEnabled, true))).orderBy(desc(products.updatedAt)).limit(100),
+    );
+  }
+
+  private async getAllowedMedia(tenantId: string, config: any, productRows: any[] = []) {
+    const ids = new Set<string>(Array.isArray(config.allowedMediaIds) ? config.allowedMediaIds : []);
+    for (const p of productRows) for (const id of Array.isArray(p.mediaIds) ? p.mediaIds : []) ids.add(String(id));
+    for (const p of Array.isArray(config.catalog) ? config.catalog : []) if (p?.mediaId) ids.add(String(p.mediaId));
+    if (!ids.size) return [];
+    const rows = await withTenant(tenantId, (tx) =>
       tx
         .select({ id: mediaFiles.id, filename: mediaFiles.filename, mimeType: mediaFiles.mimeType, kind: mediaFiles.kind, storageKey: mediaFiles.storageKey, sizeBytes: mediaFiles.sizeBytes })
         .from(mediaFiles)
         .where(and(eq(mediaFiles.tenantId, tenantId))),
-    ).then((rows: any[]) => rows.filter((r) => ids.includes(r.id)));
+    );
+    return (rows as any[]).filter((r) => ids.has(r.id));
   }
 
-  private buildSystemPrompt(config: any, contact: any, allowedMedia: any[]) {
+  private buildSystemPrompt(config: any, contact: any, allowedMedia: any[], productRows: any[] = []) {
     const catalog = Array.isArray(config.catalog) ? config.catalog : [];
     const mediaList = allowedMedia.map((m) => `- ${m.id} | ${m.kind} | ${m.filename} | ${m.mimeType}`).join('\n');
     const catalogList = catalog
       .map((p: any) => `- ${p.name}${p.price ? ` (${p.price} ${p.currency ?? ''})` : ''}${p.description ? `: ${p.description}` : ''}${p.mediaId ? ` [mediaId:${p.mediaId}]` : ''}${p.url ? ` ${p.url}` : ''}`)
+      .join('\n');
+    const productList = productRows
+      .map((p: any) => {
+        const details = String(p.details ?? '').trim();
+        const clipped = details.length > 60000 ? details.slice(0, 60000) + '…[detalle recortado]' : details;
+        const mediaIds = Array.isArray(p.mediaIds) && p.mediaIds.length ? ` mediaIds=${p.mediaIds.join(',')}` : '';
+        return `- PRODUCTO: ${p.name}${p.price ? ` | precio: ${p.price} ${p.currency ?? ''}` : ''}${p.sku ? ` | sku: ${p.sku}` : ''}\n  descripcion: ${p.description ?? ''}\n  detalles: ${clipped || '(sin detalles)'}${mediaIds}`;
+      })
       .join('\n');
 
     return [
@@ -193,9 +212,11 @@ export class AiAgentService {
       `Cliente: nombre=${contact?.name ?? 'desconocido'}, telefono=${contact?.phoneE164 ?? ''}, clasificacion=${contact?.classification ?? 'new'}, consentimiento=${contact?.consentStatus ?? 'unknown'}.`,
       'Reglas: responde corto y útil; ayuda a vender; no inventes precios/stock/promesas; pide datos necesarios para cerrar venta (nombre, ciudad, cantidad, variante).',
       'Si el cliente quiere comprar, guía al cierre con pasos claros. Si falta información, haz una pregunta a la vez.',
-      'Solo puedes enviar medios cuyos IDs estén en la lista permitida. No inventes IDs.',
+      'Usa la información de productos para responder preguntas y vender. Solo puedes enviar medios cuyos IDs estén en la lista permitida. No inventes IDs.',
+      'Si un producto tiene mediaIds relevantes, puedes enviar uno cuando ayude a la venta (usa actions con type image/video/audio/document y mediaId).',
       'Responde SOLO JSON válido con forma: {"reply":"texto","actions":[{"type":"text|image|video|audio|document","mediaId":"uuid-opcional","caption":"opcional"}],"handoff":false,"markOptOut":false}.',
-      catalogList ? `Catálogo:\n${catalogList}` : 'Catálogo: no configurado.',
+      productList ? `Productos disponibles (fuente de verdad):\n${productList}` : 'Productos disponibles: ninguno.',
+      catalogList ? `Catálogo adicional:\n${catalogList}` : '',
       mediaList ? `Medios permitidos:\n${mediaList}` : 'Medios permitidos: ninguno.',
     ]
       .filter(Boolean)

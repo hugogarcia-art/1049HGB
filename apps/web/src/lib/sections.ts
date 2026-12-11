@@ -1,5 +1,6 @@
 import {
   Bot,
+  Package,
   Building2,
   ChartNoAxesCombined,
   Contact,
@@ -40,6 +41,7 @@ export const SECTIONS: Section[] = [
   { slug: 'archivos', label: 'Archivos multimedia', group: 'Operaciones', description: 'Imágenes, videos, documentos y PDF', icon: FolderOpen },
   { slug: 'whatsapp', label: 'WhatsApp', group: 'Operaciones', description: 'Cuenta, números, plantillas y calidad', icon: MessageCircle },
   { slug: 'agente-ia', label: 'Agente IA', group: 'Operaciones', description: 'Agente de ventas 24/7 que responde y envía multimedia', icon: Bot },
+  { slug: 'productos', label: 'Productos', group: 'Operaciones', description: 'Catálogo con imágenes, videos, PDF y detalles para que la IA venda', icon: Package },
   { slug: 'equipo', label: 'Usuarios y equipo', group: 'Operaciones', description: 'Accesos, roles y permisos', icon: Users },
   { slug: 'configuracion', label: 'Configuración', group: 'Operaciones', description: 'Espacio de trabajo y ajustes', icon: Settings },
   { slug: 'perfil', label: 'Mi perfil', group: 'General', description: 'Portada, foto y datos personales', icon: User },
