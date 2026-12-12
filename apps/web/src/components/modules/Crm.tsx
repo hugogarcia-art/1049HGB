@@ -1,8 +1,8 @@
 'use client';
 
 import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
-import { ClipboardList, Package, Plus, RefreshCw } from 'lucide-react';
+import { useMutation, useQuery } from '@tanstack/react-query';
+import { ClipboardList, Edit, Package, Plus, RefreshCw, Trash2 } from 'lucide-react';
 import { api, type Paged } from '@/lib/api';
 import { classificationMeta, formatDate, formatMoney, initials, STAGES, STAGE_LABELS, statusColor } from '@/lib/format';
 import { Card, EmptyState, LoadingState, PageHeading, Pill } from '../ui';
@@ -17,6 +17,16 @@ export function CrmModule() {
   const contacts = useQuery({ queryKey: ['contacts', 'crm'], queryFn: () => api.get<Paged<Contact>>('/contacts?pageSize=200') });
   const tasks = useQuery({ queryKey: ['tasks'], queryFn: () => api.get<Task[]>('/tasks') });
   const products = useQuery({ queryKey: ['products'], queryFn: () => api.get<Product[]>('/products') });
+
+  const editProduct = useMutation({
+    mutationFn: ({ id, body }: { id: string; body: any }) => api.patch(`/products/${id}`, body),
+    onSuccess: () => { products.refetch(); },
+  });
+
+  const deleteProduct = useMutation({
+    mutationFn: (id: string) => api.delete(`/products/${id}`),
+    onSuccess: () => { products.refetch(); },
+  });
 
   const items = contacts.data?.items ?? [];
   const byStage = (stage: string) => items.filter((item) => (item.commercialStage ?? 'new') === stage);
@@ -76,13 +86,42 @@ export function CrmModule() {
           ) : products.data?.length ? (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8, maxHeight: 300, overflowY: 'auto' }}>
               {products.data.slice(0, 12).map((product) => (
-                <div key={product.id} className="glass-subtle" style={{ padding: 10, display: 'flex', gap: 9, alignItems: 'center' }}>
-                  <Package size={14} style={{ color: '#3b82f6' }} />
+                <div key={product.id} className="glass-subtle" style={{ padding: 8, display: 'flex', gap: 8, alignItems: 'center' }}>
+                  <Package size={13} style={{ color: '#3b82f6', flexShrink: 0 }} />
                   <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ fontSize: 11, fontWeight: 600 }}>{product.name}</div>
-                    <div style={{ fontSize: 9, color: 'var(--muted)' }}>{product.sku ?? 'Sin SKU'}</div>
+                    <div style={{ fontSize: 11, fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{product.name}</div>
+                    <div style={{ fontSize: 9, color: 'var(--muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{product.sku ?? 'Sin SKU'}</div>
                   </div>
-                  <strong style={{ fontSize: 11 }}>{formatMoney(product.price, product.currency)}</strong>
+                  <strong style={{ fontSize: 11, minWidth: 60 }}>{formatMoney(product.price, product.currency)}</strong>
+                  <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
+                    <button
+                      className="btn btn-sm btn-outline"
+                      type="button"
+                      disabled={editProduct.isPending}
+                      onClick={() => {
+                        const newName = window.prompt('Nuevo nombre del producto', product.name);
+                        if (newName) {
+                          editProduct.mutate({ id: product.id, body: { name: newName } });
+                        }
+                      }}
+                      title="Editar producto"
+                    >
+                      <Edit size={12} />
+                    </button>
+                    <button
+                      className="btn btn-sm btn-outline"
+                      type="button"
+                      disabled={deleteProduct.isPending}
+                      onClick={() => {
+                        if (window.confirm(`¿Eliminar "${product.name}"?`)) {
+                          deleteProduct.mutate(product.id);
+                        }
+                      }}
+                      title="Eliminar producto"
+                    >
+                      <Trash2 size={12} />
+                    </button>
+                  </div>
                 </div>
               ))}
             </div>

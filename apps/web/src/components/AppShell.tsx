@@ -127,7 +127,7 @@ export function AppShell({ section, initialSearch = '', initialSegment = '' }: {
   if (me.isLoading) {
     return (
       <div style={{ minHeight: '100vh', display: 'grid', placeItems: 'center' }}>
-        <LoadingState label="Verificando sesión…" />
+        <LoadingState label={t("common.verifyingSession")} />
       </div>
     );
   }
