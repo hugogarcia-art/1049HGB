@@ -1,4 +1,4 @@
-﻿'use client';
+'use client';
 
 import { useEffect, useRef, useState } from 'react';
 import QRCode from 'qrcode';
@@ -84,7 +84,7 @@ export function MediaModule() {
       <PageHeading
         eyebrow="Biblioteca"
         title="Archivos multimedia"
-        description={`Almacenamiento de la plataforma hasta ${STORAGE_MAX_LABEL} por archivo. El lÃ­mite real de envÃ­o depende del tipo de archivo en WhatsApp.`}
+        description={`Almacenamiento de la plataforma hasta ${STORAGE_MAX_LABEL} por archivo. El límite real de envío depende del tipo de archivo en WhatsApp.`}
         actions={
           <>
             <select className="select" value={kind} onChange={(event) => setKind(event.target.value)} aria-label="Tipo de archivo">
@@ -94,7 +94,7 @@ export function MediaModule() {
               <option value="document">Documento</option>
             </select>
             <button className="btn btn-primary" type="button" disabled={upload.isPending} onClick={() => fileRef.current?.click()}>
-              <Upload size={14} /> {upload.isPending ? 'Subiendoâ€¦' : 'Subir archivo'}
+              <Upload size={14} /> {upload.isPending ? 'Subiendo...' : 'Subir archivo'}
             </button>
             <input
               ref={fileRef}
@@ -112,11 +112,11 @@ export function MediaModule() {
       />
 
       <Notice>
-        La plataforma admite archivos de hasta <strong>{STORAGE_MAX_LABEL}</strong>, pero WhatsApp Cloud API limita el envÃ­o a{' '}
-        <strong>imagen 5 MB, video/audio 16 MB, documento 100 MB y sticker 500 KB</strong>. Un archivo puede almacenarse y no ser apto para envÃ­o; la interfaz lo marca expresamente.
+        La plataforma admite archivos de hasta <strong>{STORAGE_MAX_LABEL}</strong>, pero WhatsApp Cloud API limita el envío a{' '}
+        <strong>imagen 5 MB, video/audio 16 MB, documento 100 MB y sticker 500 KB</strong>. Un archivo puede almacenarse y no ser apto para envío; la interfaz lo marca expresamente.
       </Notice>
 
-      <Card title="LÃ­mites oficiales por tipo" subtitle="No se eluden ni se falsean los lÃ­mites de Meta">
+      <Card title="Límites oficiales por tipo" subtitle="No se eluden ni se falsean los límites de Meta">
         <div className="grid-3">
           {Object.entries(WHATSAPP_LIMITS).map(([type, limit]) => (
             <div key={type} className="glass-subtle" style={{ padding: 11 }}>
@@ -129,19 +129,19 @@ export function MediaModule() {
         </div>
       </Card>
 
-      <Card title="Archivos almacenados" subtitle={media.isError ? 'No se pudo consultar la biblioteca' : `${items.length} archivos Â· ${bytes(used)} usados`}>
+      <Card title="Archivos almacenados" subtitle={media.isError ? 'No se pudo consultar la biblioteca' : `${items.length} archivos · ${bytes(used)} usados`}>
         {media.isLoading ? <LoadingState /> : media.isError ? (
           <EmptyState
             title="No se pudieron cargar los archivos"
-            description="Comprueba tu conexiÃ³n e intÃ©ntalo de nuevo."
+            description="Comprueba tu conexión e inténtalo de nuevo."
             action={<button className="btn btn-sm" type="button" onClick={() => media.refetch()}>Reintentar</button>}
           />
         ) : !items.length ? (
-          <EmptyState title="Biblioteca vacÃ­a" description="Sube imÃ¡genes, videos o documentos para usarlos en campaÃ±as y mensajes." />
+          <EmptyState title="Biblioteca vacía" description="Sube imágenes, videos o documentos para usarlos en campañas y mensajes." />
         ) : (
           <div className="table-wrap">
             <table className="table">
-              <thead><tr><th>Archivo</th><th>Tipo</th><th>TamaÃ±o</th><th>WhatsApp</th><th>Fecha</th><th>Acciones</th></tr></thead>
+              <thead><tr><th>Archivo</th><th>Tipo</th><th>Tamaño</th><th>WhatsApp</th><th>Fecha</th><th>Acciones</th></tr></thead>
               <tbody>
                 {items.map((item) => (
                   <tr key={item.id}>
@@ -155,9 +155,9 @@ export function MediaModule() {
                     <td style={{ fontSize: 11 }}>{bytes(item.sizeBytes)}</td>
                     <td>
                       {item.whatsappCompatible === false ? (
-                        <Pill color="red">Excede el lÃ­mite</Pill>
+                        <Pill color="red">Excede el límite</Pill>
                       ) : (
-                        <Pill color="green">Apto para envÃ­o</Pill>
+                        <Pill color="green">Apto para envío</Pill>
                       )}
                       {item.note ? <div style={{ fontSize: 9, color: '#f59e0b', marginTop: 4, maxWidth: 220 }}>{item.note}</div> : null}
                     </td>
@@ -166,7 +166,7 @@ export function MediaModule() {
                       <div style={{ display: 'flex', gap: 5 }}>
                         <a className="btn btn-sm" href={api.csvUrl(`/media/${item.id}/download`)} target="_blank" rel="noreferrer" title="Descargar"><Download size={12} /></a>
                         <button className="btn btn-sm btn-danger" type="button" disabled={remove.isPending} onClick={() => {
-                          if (window.confirm(`Â¿Eliminar ${item.filename}?`)) remove.mutate(item.id);
+                          if (window.confirm(`¿Eliminar ${item.filename}?`)) remove.mutate(item.id);
                         }} title="Eliminar"><Trash2 size={12} /></button>
                       </div>
                     </td>
@@ -202,7 +202,7 @@ export function WhatsappModule() {
   const [testForm, setTestForm] = useState({ phoneNumberId: '', to: '', message: '' });
 
   // Embedded Signup v4 publica waba_id y phone_number_id en un postMessage;
-  // el callback de FB.login solo entrega el cÃ³digo. Los capturamos para no
+  // el callback de FB.login solo entrega el código. Los capturamos para no
   // pedir IDs a mano y para que el formulario llegue listo al usuario.
   useEffect(() => {
     const onMessage = (event: MessageEvent) => {
@@ -259,7 +259,7 @@ export function WhatsappModule() {
   function launchEmbeddedSignup() {
     const url = buildEmbeddedSignupUrl();
     if (!url) {
-      notify('META_APP_ID no estÃ¡ configurado en el servidor', 'error');
+      notify('META_APP_ID no está configurado en el servidor', 'error');
       return;
     }
     window.location.href = url;
@@ -268,7 +268,7 @@ export function WhatsappModule() {
   async function openQrSignup() {
     const url = buildEmbeddedSignupUrl();
     if (!url) {
-      notify('META_APP_ID no estÃ¡ configurado en el servidor', 'error');
+      notify('META_APP_ID no está configurado en el servidor', 'error');
       return;
     }
     try {
@@ -280,7 +280,7 @@ export function WhatsappModule() {
     }
   }
 
-  // Capturar cÃ³digo de OAuth al regresar de Facebook
+  // Capturar código de OAuth al regresar de Facebook
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const code = params.get('code');
@@ -291,14 +291,14 @@ export function WhatsappModule() {
         redirectUri: `${window.location.origin}/whatsapp`,
       }));
       setConnectOpen(true);
-      notify('CÃ³digo de autorizaciÃ³n recibido. Completa WABA y nÃºmero para finalizar.', 'success');
+      notify('Código de autorización recibido. Completa WABA y número para finalizar.', 'success');
       window.history.replaceState({}, '', '/whatsapp');
     }
   }, [notify]);
 
   const refresh = useMutation({
     mutationFn: (phoneNumberId: string) => api.post(`/whatsapp/phones/${phoneNumberId}/refresh`),
-    onSuccess: () => { notify('Estado del nÃºmero actualizado desde Meta', 'success'); queryClient.invalidateQueries({ queryKey: ['whatsapp-status'] }); },
+    onSuccess: () => { notify('Estado del número actualizado desde Meta', 'success'); queryClient.invalidateQueries({ queryKey: ['whatsapp-status'] }); },
     onError: (error: Error) => notify(error.message, 'error'),
   });
 
@@ -314,7 +314,7 @@ export function WhatsappModule() {
 
   const testSend = useMutation({
     mutationFn: () => api.post('/whatsapp/test-send', testForm),
-    onSuccess: () => { setTestOpen(false); notify('Mensaje de prueba enviado a travÃ©s de la API oficial', 'success'); },
+    onSuccess: () => { setTestOpen(false); notify('Mensaje de prueba enviado a través de la API oficial', 'success'); },
     onError: (error: Error) => notify(error.message, 'error'),
   });
 
@@ -326,18 +326,18 @@ export function WhatsappModule() {
       <PageHeading
         eyebrow="Canal oficial"
         title="WhatsApp Business"
-        description="ConexiÃ³n con WhatsApp Business Cloud API de Meta. Sin WhatsApp Web ni mÃ©todos no oficiales."
+        description="Conexión con WhatsApp Business Cloud API de Meta. Sin WhatsApp Web ni métodos no oficiales."
         actions={
           <>
             <button className="btn" type="button" onClick={() => status.refetch()}><RefreshCw size={14} /> Verificar estado</button>
             <button className="btn" type="button" onClick={() => connectFromEnv.mutate()} disabled={connectFromEnv.isPending}>
-              <ShieldCheck size={14} /> {connectFromEnv.isPending ? 'Importandoâ€¦' : 'Usar configuraciÃ³n .env'}
+              <ShieldCheck size={14} /> {connectFromEnv.isPending ? 'Importando...' : 'Usar configuración .env'}
             </button>
             <button className="btn" type="button" onClick={openQrSignup}>
-              <QrCodeIcon size={14} /> QR conexiÃ³n oficial
+              <QrCodeIcon size={14} /> QR conexión oficial
             </button>
             <button className="btn" type="button" onClick={launchEmbeddedSignup} disabled={signupLoading}>
-              <MessageCircle size={14} /> {signupLoading ? 'Abriendo Meta...' : 'Embedded Signup'}
+              <MessageCircle size={14} /> {signupLoading ? 'Abriendo Meta.......' : 'Embedded Signup'}
             </button>
             <button className="btn btn-primary" type="button" onClick={() => setConnectOpen(true)}><MessageCircle size={14} /> Conectar cuenta</button>
           </>
@@ -345,10 +345,10 @@ export function WhatsappModule() {
       />
 
       {!data ? (
-        <Notice>No se pudo consultar el estado de WhatsApp. Revisa la conexiÃ³n con la API.</Notice>
+        <Notice>No se pudo consultar el estado de WhatsApp. Revisa la conexión con la API.</Notice>
       ) : (
         <>
-          <Card title="Estado de la integraciÃ³n" subtitle="ConfiguraciÃ³n servidor y cuentas registradas">
+          <Card title="Estado de la integración" subtitle="Configuración servidor y cuentas registradas">
             <div className="grid-3" style={{ marginBottom: 14 }}>
               {[
                 { label: 'META_APP_ID', value: data.config.appIdConfigured },
@@ -365,7 +365,7 @@ export function WhatsappModule() {
 
             {!data.connected ? (
               <Notice>
-                No hay una cuenta conectada. La captura de contactos y el envÃ­o no estarÃ¡n activos hasta completar el Embedded Signup de Meta con credenciales reales. No se simula ninguna conexiÃ³n.
+                No hay una cuenta conectada. La captura de contactos y el envío no estarán activos hasta completar el Embedded Signup de Meta con credenciales reales. No se simula ninguna conexión.
               </Notice>
             ) : (
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: '#86efac', fontSize: 12, fontWeight: 600 }}>
@@ -376,7 +376,7 @@ export function WhatsappModule() {
 
           <div className="grid-2">
             <Card title="Cuentas WABA" subtitle="Warning Account de WhatsApp Business">
-              {!data.accounts.length ? <EmptyState title="Sin cuentas" description="Conecta tu cuenta desde el botÃ³n Conectar cuenta." /> : (
+              {!data.accounts.length ? <EmptyState title="Sin cuentas" description="Conecta tu cuenta desde el botón Conectar cuenta." /> : (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
                   {data.accounts.map((account) => (
                     <div key={account.id} className="glass-subtle" style={{ padding: 12 }}>
@@ -386,9 +386,9 @@ export function WhatsappModule() {
                       </div>
                       <div style={{ fontSize: 10, color: 'var(--muted)', marginTop: 6, fontFamily: 'monospace' }}>WABA {account.wabaId}</div>
                       <div style={{ display: 'flex', gap: 12, marginTop: 8, fontSize: 10, color: 'var(--muted)' }}>
-                        <span>Calidad: <strong style={{ color: 'var(--text)' }}>{account.qualityRating ?? 'â€”'}</strong></span>
-                        <span>LÃ­mite: <strong style={{ color: 'var(--text)' }}>{account.messagingLimit ?? 'â€”'}</strong></span>
-                        <span>Throughput: <strong style={{ color: 'var(--text)' }}>{account.throughput ?? 'â€”'}</strong></span>
+                        <span>Calidad: <strong style={{ color: 'var(--text)' }}>{account.qualityRating ?? '—'}</strong></span>
+                        <span>Límite: <strong style={{ color: 'var(--text)' }}>{account.messagingLimit ?? '—'}</strong></span>
+                        <span>Throughput: <strong style={{ color: 'var(--text)' }}>{account.throughput ?? '—'}</strong></span>
                       </div>
                     </div>
                   ))}
@@ -396,22 +396,22 @@ export function WhatsappModule() {
               )}
             </Card>
 
-            <Card title="NÃºmeros de telÃ©fono" subtitle="Estado real consultado en Graph API">
-              {!data.phones.length ? <EmptyState title="Sin nÃºmeros" description="Los nÃºmeros aparecen tras completar el registro con Meta." /> : (
+            <Card title="Números de teléfono" subtitle="Estado real consultado en Graph API">
+              {!data.phones.length ? <EmptyState title="Sin números" description="Los números aparecen tras completar el registro con Meta." /> : (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
                   {data.phones.map((phone) => (
                     <div key={phone.phoneNumberId} className="glass-subtle" style={{ padding: 12 }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                         <div>
                           <div style={{ fontSize: 12, fontWeight: 700 }}>{phone.displayName ?? 'Sin nombre'}</div>
-                          <div style={{ fontSize: 10, color: 'var(--muted)', marginTop: 3 }}>{phone.e164 ?? 'Sin nÃºmero verificado'}</div>
+                          <div style={{ fontSize: 10, color: 'var(--muted)', marginTop: 3 }}>{phone.e164 ?? 'Sin número verificado'}</div>
                         </div>
                         <button className="btn btn-sm" type="button" disabled={refresh.isPending} onClick={() => refresh.mutate(phone.phoneNumberId)}><RefreshCw size={12} /> Actualizar</button>
                       </div>
                       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 9 }}>
                         <Pill color="blue">ID {phone.phoneNumberId}</Pill>
-                        <Pill color={phone.qualityRating === 'GREEN' ? 'green' : 'orange'}>{phone.qualityRating ?? 'Sin calificaciÃ³n'}</Pill>
-                        <Pill color="violet">{phone.messagingLimit ?? 'Sin lÃ­mite'}</Pill>
+                        <Pill color={phone.qualityRating === 'GREEN' ? 'green' : 'orange'}>{phone.qualityRating ?? 'Sin calificación'}</Pill>
+                        <Pill color="violet">{phone.messagingLimit ?? 'Sin límite'}</Pill>
                         <Pill color={phone.webhookSubscribed ? 'green' : 'red'}>{phone.webhookSubscribed ? 'Webhook activo' : 'Webhook pendiente'}</Pill>
                       </div>
                     </div>
@@ -426,20 +426,20 @@ export function WhatsappModule() {
           </div>
 
           <Card title="Plantillas aprobadas" subtitle="Sincronizadas desde tu WABA" action={<button className="btn btn-sm" type="button" onClick={() => templates.refetch()} disabled={!data.connected}><RefreshCw size={12} /> Actualizar</button>}>
-            {!data.connected ? <EmptyState title="Requiere cuenta conectada" description="Las plantillas se consultan desde la API oficial de Meta tras la conexiÃ³n." /> : templates.isLoading ? <LoadingState /> : templates.isError ? (
+            {!data.connected ? <EmptyState title="Requiere cuenta conectada" description="Las plantillas se consultan desde la API oficial de Meta tras la conexión." /> : templates.isLoading ? <LoadingState /> : templates.isError ? (
               <Notice>No se pudieron obtener las plantillas. Verifica el token y los permisos de la cuenta.</Notice>
             ) : !templates.data?.length ? (
               <EmptyState title="Sin plantillas aprobadas" description="Crea y aprueba plantillas en el Administrador de WhatsApp de Meta para iniciar conversaciones fuera de la ventana de 24 horas." />
             ) : (
               <div className="table-wrap">
                 <table className="table">
-                  <thead><tr><th>Nombre</th><th>Idioma</th><th>CategorÃ­a</th><th>Estado</th></tr></thead>
+                  <thead><tr><th>Nombre</th><th>Idioma</th><th>Categoría</th><th>Estado</th></tr></thead>
                   <tbody>
                     {templates.data.map((template: any, index: number) => (
                       <tr key={template.id ?? index}>
                         <td style={{ fontWeight: 600 }}>{template.name}</td>
-                        <td>{template.language ?? 'â€”'}</td>
-                        <td>{template.category ?? 'â€”'}</td>
+                        <td>{template.language ?? '—'}</td>
+                        <td>{template.category ?? '—'}</td>
                         <td><Pill color={template.status === 'APPROVED' ? 'green' : 'orange'}>{template.status ?? 'UNKNOWN'}</Pill></td>
                       </tr>
                     ))}
@@ -452,15 +452,15 @@ export function WhatsappModule() {
       )}
 
       {qrOpen ? (
-        <Modal title="QR de conexiÃ³n oficial (Meta)" subtitle="Escanea este QR para abrir el Embedded Signup oficial de WhatsApp Cloud API" onClose={() => setQrOpen(false)}>
+        <Modal title="QR de conexión oficial (Meta)" subtitle="Escanea este QR para abrir el Embedded Signup oficial de WhatsApp Cloud API" onClose={() => setQrOpen(false)}>
           <Notice>
-            Este QR abre el flujo oficial de Meta (WhatsApp Business Cloud API). No es WhatsApp Web ni una sesiÃ³n no oficial. AsegÃºrate de que la URL de redirecciÃ³n estÃ© autorizada en Meta.
+            Este QR abre el flujo oficial de Meta (WhatsApp Business Cloud API). No es WhatsApp Web ni una sesión no oficial. Asegúrate de que la URL de redirección esté autorizada en Meta.
           </Notice>
           <div style={{ display: 'grid', justifyItems: 'center', gap: 12, padding: '10px 0' }}>
-            {qrDataUrl ? <img src={qrDataUrl} alt="QR conexiÃ³n Meta WhatsApp" style={{ width: 280, height: 280, borderRadius: 12, background: '#fff', padding: 8 }} /> : null}
+            {qrDataUrl ? <img src={qrDataUrl} alt="QR conexión Meta WhatsApp" style={{ width: 280, height: 280, borderRadius: 12, background: '#fff', padding: 8 }} /> : null}
             <div style={{ fontSize: 12, color: 'var(--muted)', wordBreak: 'break-all', textAlign: 'center' }}>{buildEmbeddedSignupUrl() || ''}</div>
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'center' }}>
-              <button className="btn btn-primary" type="button" onClick={launchEmbeddedSignup}>Abrir conexiÃ³n oficial</button>
+              <button className="btn btn-primary" type="button" onClick={launchEmbeddedSignup}>Abrir conexión oficial</button>
               <button className="btn" type="button" onClick={() => { const url = buildEmbeddedSignupUrl(); if (url) { navigator.clipboard?.writeText(url); notify('Enlace copiado', 'success'); } }}>Copiar enlace</button>
             </div>
           </div>
@@ -470,31 +470,31 @@ export function WhatsappModule() {
       {connectOpen ? (
         <Modal title="Conectar WhatsApp Business" subtitle="Pega los datos devueltos por el Embedded Signup de Meta" onClose={() => setConnectOpen(false)}>
           <Notice>
-            Tu nÃºmero se escribe dentro de la ventana de Meta (formato <strong>59174802556</strong>, sin + ni espacios) y Meta envÃ­a el cÃ³digo a tu WhatsApp Business. AquÃ­ solo se pegan los datos que Meta devuelve; WABA ID y Phone Number ID se llenan automÃ¡ticamente. El token se guarda cifrado en el servidor.
+            Tu número se escribe dentro de la ventana de Meta (formato <strong>59174802556</strong>, sin + ni espacios) y Meta envía el código a tu WhatsApp Business. Aquí solo se pegan los datos que Meta devuelve; WABA ID y Phone Number ID se llenan automáticamente. El token se guarda cifrado en el servidor.
           </Notice>
           <form className="form-grid" style={{ marginTop: 14 }} onSubmit={(event) => { event.preventDefault(); connect.mutate(); }}>
-            <Field label="CÃ³digo de autorizaciÃ³n" full>
-              <input className="input" required minLength={10} value={form.code} onChange={(event) => setForm({ ...form, code: event.target.value })} placeholder="CÃ³digo del Embedded Signup" />
+            <Field label="Código de autorización" full>
+              <input className="input" required minLength={10} value={form.code} onChange={(event) => setForm({ ...form, code: event.target.value })} placeholder="Código del Embedded Signup" />
             </Field>
             <Field label="WABA ID" help="Se llena solo; si no aparece, el servidor lo obtiene del token.">
-              <input className="input" value={form.wabaId} onChange={(event) => setForm({ ...form, wabaId: event.target.value })} placeholder="Se completa automÃ¡ticamente" />
+              <input className="input" value={form.wabaId} onChange={(event) => setForm({ ...form, wabaId: event.target.value })} placeholder="Se completa automáticamente" />
             </Field>
             <Field label="Phone Number ID" help="Meta a veces no lo devuelve en coexistencia; el servidor lo descubre.">
-              <input className="input" value={form.phoneNumberId} onChange={(event) => setForm({ ...form, phoneNumberId: event.target.value })} placeholder="Se completa automÃ¡ticamente" />
+              <input className="input" value={form.phoneNumberId} onChange={(event) => setForm({ ...form, phoneNumberId: event.target.value })} placeholder="Se completa automáticamente" />
             </Field>
             <Field label="Nombre visible" full>
               <input className="input" value={form.displayName} onChange={(event) => setForm({ ...form, displayName: event.target.value })} placeholder="Nombre de tu negocio" />
             </Field>
             <div className="full" style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
               <button className="btn" type="button" onClick={() => setConnectOpen(false)}>Cancelar</button>
-              <button className="btn btn-primary" type="submit" disabled={connect.isPending}>{connect.isPending ? 'Conectandoâ€¦' : 'Conectar cuenta'}</button>
+              <button className="btn btn-primary" type="submit" disabled={connect.isPending}>{connect.isPending ? 'Conectando...' : 'Conectar cuenta'}</button>
             </div>
           </form>
         </Modal>
       ) : null}
 
       {testOpen ? (
-        <Modal title="Mensaje de prueba" subtitle="Se envÃ­a realmente a travÃ©s de WhatsApp Cloud API" onClose={() => setTestOpen(false)}>
+        <Modal title="Mensaje de prueba" subtitle="Se envía realmente a través de WhatsApp Cloud API" onClose={() => setTestOpen(false)}>
           <form className="form-grid" onSubmit={(event) => { event.preventDefault(); testSend.mutate(); }}>
             <Field label="Phone Number ID" full>
               <input className="input" required value={testForm.phoneNumberId} onChange={(event) => setTestForm({ ...testForm, phoneNumberId: event.target.value })} />
@@ -507,7 +507,7 @@ export function WhatsappModule() {
             </Field>
             <div className="full" style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
               <button className="btn" type="button" onClick={() => setTestOpen(false)}>Cancelar</button>
-              <button className="btn btn-primary" type="submit" disabled={testSend.isPending}><Send size={13} /> {testSend.isPending ? 'Enviandoâ€¦' : 'Enviar'}</button>
+              <button className="btn btn-primary" type="submit" disabled={testSend.isPending}><Send size={13} /> {testSend.isPending ? 'Enviando...' : 'Enviar'}</button>
             </div>
           </form>
         </Modal>
@@ -558,7 +558,7 @@ export function TeamModule() {
         {team.isLoading && users.isLoading ? <LoadingState /> : team.isError && users.isError ? (
           <EmptyState
             title="No se pudo cargar el equipo"
-            description="Comprueba tu conexiÃ³n e intÃ©ntalo de nuevo."
+            description="Comprueba tu conexión e inténtalo de nuevo."
             action={<button className="btn btn-sm" type="button" onClick={() => { team.refetch(); users.refetch(); }}>Reintentar</button>}
           />
         ) : !members.length ? (
@@ -594,11 +594,11 @@ export function TeamModule() {
       </Card>
 
       {inviteOpen ? (
-        <Modal title="Invitar usuario" subtitle="Crea una cuenta con contraseÃ±a dentro de tu espacio" onClose={() => setInviteOpen(false)}>
+        <Modal title="Invitar usuario" subtitle="Crea una cuenta con contraseña dentro de tu espacio" onClose={() => setInviteOpen(false)}>
           <form className="form-grid" onSubmit={(event) => { event.preventDefault(); invite.mutate(); }}>
             <Field label="Nombre completo" full><input className="input" required minLength={2} value={form.fullName} onChange={(event) => setForm({ ...form, fullName: event.target.value })} /></Field>
-            <Field label="Correo electrÃ³nico" full><input className="input" type="email" required value={form.email} onChange={(event) => setForm({ ...form, email: event.target.value })} /></Field>
-            <Field label="ContraseÃ±a temporal" full><input className="input" type="password" required minLength={8} value={form.password} onChange={(event) => setForm({ ...form, password: event.target.value })} /></Field>
+            <Field label="Correo electrónico" full><input className="input" type="email" required value={form.email} onChange={(event) => setForm({ ...form, email: event.target.value })} /></Field>
+            <Field label="Contraseña temporal" full><input className="input" type="password" required minLength={8} value={form.password} onChange={(event) => setForm({ ...form, password: event.target.value })} /></Field>
             <Field label="Rol" full>
               <select className="select" value={form.role} onChange={(event) => setForm({ ...form, role: event.target.value })}>
                 <option value="admin">Admin</option>
@@ -608,7 +608,7 @@ export function TeamModule() {
             </Field>
             <div className="full" style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
               <button className="btn" type="button" onClick={() => setInviteOpen(false)}>Cancelar</button>
-              <button className="btn btn-primary" type="submit" disabled={invite.isPending}>{invite.isPending ? 'Creandoâ€¦' : 'Crear usuario'}</button>
+              <button className="btn btn-primary" type="submit" disabled={invite.isPending}>{invite.isPending ? 'Creando...' : 'Crear usuario'}</button>
             </div>
           </form>
         </Modal>
@@ -617,7 +617,7 @@ export function TeamModule() {
   );
 }
 
-/* ----------------------------- ConfiguraciÃ³n ---------------------------- */
+/* ----------------------------- Configuración ---------------------------- */
 
 /* ------------------------------ Agente IA ------------------------------ */
 
@@ -660,7 +660,7 @@ export function AiAgentModule() {
     language: 'es',
     instructions: '',
     welcomeMessage: '',
-    fallbackMessage: 'Gracias por escribirnos. Â¿QuÃ© producto te interesa?',
+    fallbackMessage: 'Gracias por escribirnos. ¿Qué producto te interesa?',
     handoffMessage: 'Claro, te conecto con un asesor humano en breve.',
     autoReplyEnabled: true,
     replyToFirstMessageOnly: false,
@@ -685,7 +685,7 @@ export function AiAgentModule() {
       salesGoal: config.data.salesGoal ?? '',
       instructions: config.data.instructions ?? '',
       welcomeMessage: config.data.welcomeMessage ?? '',
-      fallbackMessage: config.data.fallbackMessage ?? 'Gracias por escribirnos. Â¿QuÃ© producto te interesa?',
+      fallbackMessage: config.data.fallbackMessage ?? 'Gracias por escribirnos. ¿Qué producto te interesa?',
       handoffMessage: config.data.handoffMessage ?? 'Claro, te conecto con un asesor humano en breve.',
       model: config.data.model ?? '',
       stopKeywords: Array.isArray(config.data.stopKeywords) ? config.data.stopKeywords : [],
@@ -698,7 +698,7 @@ export function AiAgentModule() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [config.data]);
 
-  const [previewInput, setPreviewInput] = useState('Hola, quiero informaciÃ³n de sus productos');
+  const [previewInput, setPreviewInput] = useState('Hola, quiero información de sus productos');
   const [previewResult, setPreviewResult] = useState<any>(null);
   const previewAgent = useMutation({
     mutationFn: () => api.post<any>('/ai-agent/preview', { message: previewInput }),
@@ -712,7 +712,7 @@ export function AiAgentModule() {
         const parsed = JSON.parse(catalogText || '[]');
         if (Array.isArray(parsed)) catalog = parsed;
       } catch {
-        throw new Error('El catÃ¡logo JSON no es vÃ¡lido');
+        throw new Error('El catálogo JSON no es válido');
       }
       return api.put('/ai-agent/config', {
         ...form,
@@ -724,7 +724,7 @@ export function AiAgentModule() {
         catalog,
       });
     },
-    onSuccess: () => { notify('ConfiguraciÃ³n del agente guardada', 'success'); queryClient.invalidateQueries({ queryKey: ['ai-agent-config'] }); },
+    onSuccess: () => { notify('Configuración del agente guardada', 'success'); queryClient.invalidateQueries({ queryKey: ['ai-agent-config'] }); },
     onError: (error: Error) => notify(error.message, 'error'),
   });
 
@@ -733,19 +733,19 @@ export function AiAgentModule() {
   return (
     <>
       <PageHeading
-        eyebrow="Ventas automÃ¡ticas"
+        eyebrow="Ventas automáticas"
         title="Agente IA de WhatsApp"
-        description="Responde mensajes 24/7, vende por WhatsApp y puede enviar texto, imÃ¡genes, videos, audios, archivos y PDF usando tus medios."
-        actions={<button className="btn btn-primary" onClick={() => save.mutate()} disabled={save.isPending}>{save.isPending ? 'Guardando...' : 'Guardar configuraciÃ³n'}</button>}
+        description="Responde mensajes 24/7, vende por WhatsApp y puede enviar texto, imágenes, videos, audios, archivos y PDF usando tus medios."
+        actions={<button className="btn btn-primary" onClick={() => save.mutate()} disabled={save.isPending}>{save.isPending ? 'Guardando...' : 'Guardar configuración'}</button>}
       />
 
       <Notice>
-        El agente responde automÃ¡ticamente a mensajes entrantes de WhatsApp (ventana de 24 horas de Meta). Para conectar WhatsApp usa la conexiÃ³n oficial Meta Cloud API (Embedded Signup), no WhatsApp Web/QR no oficial.
+        El agente responde automáticamente a mensajes entrantes de WhatsApp (ventana de 24 horas de Meta). Para conectar WhatsApp usa la conexión oficial Meta Cloud API (Embedded Signup), no WhatsApp Web/QR no oficial.
       </Notice>
 
       <div className="grid-2">
-        <Card title="Estado y comportamiento" subtitle="Activa el agente y define cÃ³mo debe responder.">
-          {config.isLoading ? <LoadingState label="Cargando configuraciÃ³n..." /> : (
+        <Card title="Estado y comportamiento" subtitle="Activa el agente y define cómo debe responder.">
+          {config.isLoading ? <LoadingState label="Cargando configuración..." /> : (
             <div className="form-grid">
               <Field label="Agente activo">
                 <label style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
@@ -756,7 +756,7 @@ export function AiAgentModule() {
               <Field label="Auto-responder">
                 <label style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
                   <input type="checkbox" checked={Boolean(form.autoReplyEnabled)} onChange={(e) => setForm({ ...form, autoReplyEnabled: e.target.checked })} />
-                  Responder automÃ¡ticamente 24/7
+                  Responder automáticamente 24/7
                 </label>
               </Field>
               <Field label="Nombre del agente">
@@ -766,10 +766,10 @@ export function AiAgentModule() {
               <Field label="Tono">
                 <input className="input" value={form.tone ?? ''} onChange={(e) => setForm({ ...form, tone: e.target.value })} placeholder="amable y profesional" />
               </Field>
-              <Field label="Modelo (opcional)" help="Si estÃ¡ vacÃ­o usa el modelo configurado en el servidor.">
+              <Field label="Modelo (opcional)" help="Si está vacío usa el modelo configurado en el servidor.">
                 <input className="input" value={form.model ?? ''} onChange={(e) => setForm({ ...form, model: e.target.value })} placeholder="gpt-4o-mini" />
               </Field>
-              <Field label="MÃ¡x. respuestas por conversaciÃ³n">
+              <Field label="Máx. respuestas por conversación">
                 <input className="input" type="number" min={1} max={500} value={form.maxRepliesPerConversation ?? 50} onChange={(e) => setForm({ ...form, maxRepliesPerConversation: Number(e.target.value) })} />
               </Field>
               <Field label="Temperatura (0-100)">
@@ -788,7 +788,7 @@ export function AiAgentModule() {
           )}
         </Card>
 
-        <Card title="Conocimiento de ventas" subtitle="InformaciÃ³n que usa el agente para vender.">
+        <Card title="Conocimiento de ventas" subtitle="Información que usa el agente para vender.">
           <div className="form-grid">
             <Field label="Nombre del negocio">
               <input className="input" value={form.businessName ?? ''} onChange={(e) => setForm({ ...form, businessName: e.target.value })} />
@@ -796,11 +796,11 @@ export function AiAgentModule() {
             <Field label="Objetivo de venta">
               <input className="input" value={form.salesGoal ?? ''} onChange={(e) => setForm({ ...form, salesGoal: e.target.value })} placeholder="Cerrar ventas, agendar llamadas, etc." />
             </Field>
-            <Field label="DescripciÃ³n del negocio" full>
+            <Field label="Descripción del negocio" full>
               <textarea className="textarea" rows={4} value={form.businessDescription ?? ''} onChange={(e) => setForm({ ...form, businessDescription: e.target.value })} />
             </Field>
             <Field label="Instrucciones del agente" full>
-              <textarea className="textarea" rows={5} value={form.instructions ?? ''} onChange={(e) => setForm({ ...form, instructions: e.target.value })} placeholder="QuÃ© vender, precios, objeciones, cuÃ¡ndo derivar a humano..." />
+              <textarea className="textarea" rows={5} value={form.instructions ?? ''} onChange={(e) => setForm({ ...form, instructions: e.target.value })} placeholder="Qué vender, precios, objeciones, cuándo derivar a humano..." />
             </Field>
             <Field label="Mensaje de bienvenida" full>
               <textarea className="textarea" rows={2} value={form.welcomeMessage ?? ''} onChange={(e) => setForm({ ...form, welcomeMessage: e.target.value })} />
@@ -808,7 +808,7 @@ export function AiAgentModule() {
             <Field label="Mensaje fallback" full>
               <textarea className="textarea" rows={2} value={form.fallbackMessage ?? ''} onChange={(e) => setForm({ ...form, fallbackMessage: e.target.value })} />
             </Field>
-            <Field label="Mensaje de derivaciÃ³n a humano" full>
+            <Field label="Mensaje de derivación a humano" full>
               <textarea className="textarea" rows={2} value={form.handoffMessage ?? ''} onChange={(e) => setForm({ ...form, handoffMessage: e.target.value })} />
             </Field>
           </div>
@@ -817,7 +817,7 @@ export function AiAgentModule() {
 
       <div className="grid-2" style={{ marginTop: 18 }}>
         <Card title="Medios permitidos" subtitle="Selecciona archivos que el agente puede enviar (imagen, video, audio, PDF/documento).">
-          {media.isLoading ? <LoadingState label="Cargando medios..." /> : mediaItems.length === 0 ? <EmptyState title="Sin medios" description="Sube archivos en 'Archivos multimedia' y luego selecciÃ³nalos aquÃ­." /> : (
+          {media.isLoading ? <LoadingState label="Cargando medios..." /> : mediaItems.length === 0 ? <EmptyState title="Sin medios" description="Sube archivos en 'Archivos multimedia' y luego selecciónalos aquí." /> : (
             <div style={{ display: 'grid', gap: 8, maxHeight: 320, overflow: 'auto' }}>
               {mediaItems.map((m: any) => {
                 const checked = (form.allowedMediaIds ?? []).includes(m.id);
@@ -830,7 +830,7 @@ export function AiAgentModule() {
                     }} />
                     <div>
                       <div style={{ fontWeight: 600 }}>{m.filename || m.id}</div>
-                      <div style={{ fontSize: 12, color: 'var(--muted)' }}>{m.kind || 'archivo'} Â· {m.mimeType || ''}</div>
+                      <div style={{ fontSize: 12, color: 'var(--muted)' }}>{m.kind || 'archivo'} · {m.mimeType || ''}</div>
                     </div>
                   </label>
                 );
@@ -839,12 +839,12 @@ export function AiAgentModule() {
           )}
         </Card>
 
-        <Card title="CatÃ¡logo (JSON)" subtitle="Productos/servicios que el agente puede ofrecer. Puedes incluir mediaId.">
+        <Card title="Catálogo (JSON)" subtitle="Productos/servicios que el agente puede ofrecer. Puedes incluir mediaId.">
           <textarea className="textarea" rows={16} value={catalogText} onChange={(e) => setCatalogText(e.target.value)} />
           <div className="field-help">Ejemplo: {'[{"name":"Plan Pro","price":"99","currency":"BOB","description":"Incluye soporte","mediaId":"uuid-opcional"}]'}</div>
 
 
-      <Card title="Probar agente (simulaciÃ³n)" subtitle="Simula un mensaje de cliente. No envÃ­a nada a WhatsApp.">
+      <Card title="Probar agente (simulación)" subtitle="Simula un mensaje de cliente. No envía nada a WhatsApp.">
         <div className="form-grid">
           <Field label="Mensaje de prueba" full>
             <textarea className="textarea" rows={3} value={previewInput} onChange={(e) => setPreviewInput(e.target.value)} />
@@ -855,7 +855,7 @@ export function AiAgentModule() {
           {previewResult ? (
             <div className="full glass-subtle" style={{ padding: 12 }}>
               <div style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 8 }}>{previewResult.note}</div>
-              <div style={{ whiteSpace: 'pre-wrap', fontSize: 13 }}><strong>Respuesta:</strong> {previewResult?.decision?.reply || 'â€”'}</div>
+              <div style={{ whiteSpace: 'pre-wrap', fontSize: 13 }}><strong>Respuesta:</strong> {previewResult?.decision?.reply || '—'}</div>
               {Array.isArray(previewResult?.decision?.actions) && previewResult.decision.actions.length ? (
                 <div style={{ marginTop: 8, fontSize: 12 }}><strong>Acciones:</strong> {previewResult.decision.actions.map((a:any,i:number)=> (i+1)+'. '+a.type+(a.mediaId? ' ('+a.mediaId+')':'')).join(' | ')}</div>
               ) : null}
@@ -908,21 +908,21 @@ export function ProductsModule() {
 
   return (
     <>
-      <PageHeading eyebrow="CatÃ¡logo para IA" title="Productos" description="Carga productos con imÃ¡genes, videos, PDF y detalles largos para que el agente IA los use al vender por WhatsApp." actions={<button className="btn btn-primary" onClick={() => { reset(); setOpen(true); }}>Nuevo producto</button>} />
-      <Notice>El agente IA usa los productos activos marcados como â€œUsar en IAâ€. Puedes cargar medios (imagen/video/PDF) y asociarlos al producto. El campo detalles admite mÃ¡s de 10.000 palabras.</Notice>
+      <PageHeading eyebrow="Catálogo para IA" title="Productos" description="Carga productos con imágenes, videos, PDF y detalles largos para que el agente IA los use al vender por WhatsApp." actions={<button className="btn btn-primary" onClick={() => { reset(); setOpen(true); }}>Nuevo producto</button>} />
+      <Notice>El agente IA usa los productos activos marcados como "œUsar en IA". Puedes cargar medios (imagen/video/PDF) y asociarlos al producto. El campo detalles admite más de 10.000 palabras.</Notice>
       <Card title="Productos" subtitle={productsQ.isLoading ? 'Cargando...' : `${items.length} producto(s)`}>
-        {productsQ.isLoading ? <LoadingState label="Cargando productos..." /> : items.length === 0 ? <EmptyState title="Sin productos" description="Crea un producto para que el agente IA tenga catÃ¡logo real." action={<button className="btn btn-primary" onClick={() => { reset(); setOpen(true); }}>Crear producto</button>} /> : (
+        {productsQ.isLoading ? <LoadingState label="Cargando productos..." /> : items.length === 0 ? <EmptyState title="Sin productos" description="Crea un producto para que el agente IA tenga catálogo real." action={<button className="btn btn-primary" onClick={() => { reset(); setOpen(true); }}>Crear producto</button>} /> : (
           <div className="table-wrap"><table className="table"><thead><tr><th>Nombre</th><th>Precio</th><th>Medios</th><th>IA</th><th>Estado</th><th></th></tr></thead><tbody>
             {items.map((p) => (
               <tr key={p.id}>
-                <td><div style={{ fontWeight: 600 }}>{p.name}</div><div style={{ color: 'var(--muted)', fontSize: 12 }}>{p.sku || 'â€”'}</div></td>
-                <td>{p.price ? `${p.price} ${p.currency || ''}` : 'â€”'}</td>
+                <td><div style={{ fontWeight: 600 }}>{p.name}</div><div style={{ color: 'var(--muted)', fontSize: 12 }}>{p.sku || '—'}</div></td>
+                <td>{p.price ? `${p.price} ${p.currency || ''}` : '—'}</td>
                 <td>{Array.isArray(p.mediaIds) ? p.mediaIds.length : 0}</td>
-                <td><Pill color={p.aiEnabled ? 'green' : 'gray'}>{p.aiEnabled ? 'SÃ­' : 'No'}</Pill></td>
+                <td><Pill color={p.aiEnabled ? 'green' : 'gray'}>{p.aiEnabled ? 'Sí' : 'No'}</Pill></td>
                 <td><Pill color={p.active ? 'blue' : 'gray'}>{p.active ? 'Activo' : 'Inactivo'}</Pill></td>
                 <td style={{ display: 'flex', gap: 8 }}>
                   <button className="btn btn-sm" onClick={() => { setEditing(p); setForm({ name: p.name||'', sku: p.sku||'', description: p.description||'', details: p.details||'', price: p.price||'', currency: p.currency||'BOB', active: p.active!==false, aiEnabled: p.aiEnabled!==false, mediaIds: p.mediaIds||[] }); setOpen(true); }}>Editar</button>
-                  <button className="btn btn-sm" onClick={() => { if (confirm('Â¿Eliminar producto?')) remove.mutate(p.id); }}>Eliminar</button>
+                  <button className="btn btn-sm" onClick={() => { if (confirm('¿Eliminar producto?')) remove.mutate(p.id); }}>Eliminar</button>
                 </td>
               </tr>
             ))}
@@ -931,14 +931,14 @@ export function ProductsModule() {
       </Card>
 
       {open ? (
-        <Modal title={editing ? 'Editar producto' : 'Nuevo producto'} subtitle="InformaciÃ³n y medios que el agente IA puede usar para vender." onClose={() => { setOpen(false); reset(); }} width={980}>
+        <Modal title={editing ? 'Editar producto' : 'Nuevo producto'} subtitle="Información y medios que el agente IA puede usar para vender." onClose={() => { setOpen(false); reset(); }} width={980}>
           <div className="form-grid">
             <Field label="Nombre"><input className="input" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></Field>
             <Field label="SKU"><input className="input" value={form.sku} onChange={(e) => setForm({ ...form, sku: e.target.value })} /></Field>
             <Field label="Precio"><input className="input" value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} /></Field>
             <Field label="Moneda"><input className="input" value={form.currency} onChange={(e) => setForm({ ...form, currency: e.target.value.toUpperCase() })} /></Field>
-            <Field label="DescripciÃ³n corta" full><textarea className="textarea" rows={3} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} /></Field>
-            <Field label={`Detalles largos para IA (${words.toLocaleString()} palabras)`} full help="Pega aquÃ­ ficha completa, beneficios, objeciones, polÃ­ticas, FAQs, etc. (soporta mÃ¡s de 10.000 palabras).">
+            <Field label="Descripción corta" full><textarea className="textarea" rows={3} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} /></Field>
+            <Field label={`Detalles largos para IA (${words.toLocaleString()} palabras)`} full help="Pega aquí ficha completa, beneficios, objeciones, políticas, FAQs, etc. (soporta más de 10.000 palabras).">
               <textarea className="textarea" rows={14} value={form.details} onChange={(e) => setForm({ ...form, details: e.target.value })} />
             </Field>
             <Field label="Opciones">
@@ -952,7 +952,7 @@ export function ProductsModule() {
             </Field>
             <Field label="Medios asociados al producto" full>
               <div style={{ display: 'grid', gap: 8, maxHeight: 260, overflow: 'auto', border: '1px solid var(--line)', borderRadius: 10, padding: 10 }}>
-                {mediaItems.length === 0 ? <div style={{ color: 'var(--muted)' }}>No hay medios cargados todavÃ­a.</div> : mediaItems.map((m: any) => {
+                {mediaItems.length === 0 ? <div style={{ color: 'var(--muted)' }}>No hay medios cargados todavía.</div> : mediaItems.map((m: any) => {
                   const checked = (form.mediaIds || []).includes(m.id);
                   return <label key={m.id} style={{ display: 'flex', gap: 10, alignItems: 'flex-start' }}>
                     <input type="checkbox" checked={checked} onChange={(e) => {
@@ -960,7 +960,7 @@ export function ProductsModule() {
                       if (e.target.checked) ids.add(m.id); else ids.delete(m.id);
                       setForm({ ...form, mediaIds: Array.from(ids) });
                     }} />
-                    <div><div style={{ fontWeight: 600 }}>{m.filename || m.id}</div><div style={{ fontSize: 12, color: 'var(--muted)' }}>{m.kind || 'archivo'} Â· {m.mimeType || ''}</div></div>
+                    <div><div style={{ fontWeight: 600 }}>{m.filename || m.id}</div><div style={{ fontSize: 12, color: 'var(--muted)' }}>{m.kind || 'archivo'} · {m.mimeType || ''}</div></div>
                   </label>;
                 })}
               </div>
@@ -1030,7 +1030,7 @@ export function SettingsModule() {
     onSuccess: (result) => {
       setGeneratedWebhookToken(result.token);
       queryClient.invalidateQueries({ queryKey: ['integration-settings'] });
-      notify('Token de verificaciÃ³n generado. CÃ³pialo ahora; no se volverÃ¡ a mostrar.', 'success');
+      notify('Token de verificación generado. Cópialo ahora; no se volverá a mostrar.', 'success');
     },
     onError: (error: Error) => notify(error.message, 'error'),
   });
@@ -1065,7 +1065,7 @@ export function SettingsModule() {
     onSuccess: () => {
       setOpenAiApiKey('');
       queryClient.invalidateQueries({ queryKey: ['integration-settings'] });
-      notify('ConfiguraciÃ³n de OpenAI guardada', 'success');
+      notify('Configuración de OpenAI guardada', 'success');
     },
     onError: (error: Error) => notify(error.message, 'error'),
   });
@@ -1087,9 +1087,9 @@ export function SettingsModule() {
 
   return (
     <>
-      <PageHeading eyebrow="Espacio de trabajo" title="ConfiguraciÃ³n" description="Personaliza tu ubicaciÃ³n y moneda, y consulta la informaciÃ³n de tu empresa." />
+      <PageHeading eyebrow="Espacio de trabajo" title="Configuración" description="Personaliza tu ubicación y moneda, y consulta la información de tu empresa." />
       <div className="settings-grid">
-        <Card title="Preferencias regionales" subtitle="ConfiguraciÃ³n personal de tu cuenta" className="settings-card">
+        <Card title="Preferencias regionales" subtitle="Configuración personal de tu cuenta" className="settings-card">
           {me.data ? (
             <form
               className="settings-preferences"
@@ -1101,8 +1101,8 @@ export function SettingsModule() {
               <div className="settings-card-intro">
                 <span className="settings-icon"><Globe2 size={18} /></span>
                 <div>
-                  <strong>Tu regiÃ³n, a tu manera</strong>
-                  <p>El paÃ­s y la moneda son preferencias individuales; no cambian la configuraciÃ³n de otros usuarios.</p>
+                  <strong>Tu región, a tu manera</strong>
+                  <p>El país y la moneda son preferencias individuales; no cambian la configuración de otros usuarios.</p>
                 </div>
               </div>
               <div className="settings-locale-fields">
@@ -1148,21 +1148,21 @@ export function SettingsModule() {
                 <Field label="Moneda local">
                   <select className="select" value={preferredCurrency} onChange={(event) => setPreferredCurrency(event.target.value)}>
                     {AMERICAN_CURRENCIES.map((currency) => (
-                      <option key={currency.code} value={currency.code}>{currency.code} Â· {currency.name}</option>
+                      <option key={currency.code} value={currency.code}>{currency.code} · {currency.name}</option>
                     ))}
                   </select>
                 </Field>
               </div>
               <div className="settings-preference-note">
                 <MapPin size={14} />
-                <span>La moneda se usa como valor predeterminado para tus nuevos movimientos. Los reportes separan monedas y no hacen conversiones automÃ¡ticas.</span>
+                <span>La moneda se usa como valor predeterminado para tus nuevos movimientos. Los reportes separan monedas y no hacen conversiones automáticas.</span>
               </div>
               <div className="settings-save-row">
                 <span className="settings-saved-state">
                   {preferencesChanged ? 'Tienes cambios sin guardar' : 'Preferencias guardadas'}
                 </span>
                 <button className="btn btn-primary" type="submit" disabled={!preferencesChanged || savePreferences.isPending}>
-                  <Check size={14} /> {savePreferences.isPending ? 'Guardandoâ€¦' : 'Guardar preferencias'}
+                  <Check size={14} /> {savePreferences.isPending ? 'Guardando...' : 'Guardar preferencias'}
                 </button>
               </div>
             </form>
@@ -1203,13 +1203,13 @@ export function SettingsModule() {
           ) : null}
         </Card>
 
-        <Card title="Datos de la empresa" subtitle="InformaciÃ³n de tu espacio de trabajo" className="settings-card">
+        <Card title="Datos de la empresa" subtitle="Información de tu espacio de trabajo" className="settings-card">
           {me.data ? (
             <div className="settings-company-list">
               {[
                 { label: 'Empresa', value: me.data.tenant?.name ?? 'Sin espacio de trabajo' },
-                { label: 'Identificador', value: me.data.tenant?.slug ?? 'â€”' },
-                { label: 'Moneda de empresa', value: me.data.tenant?.currency ?? 'â€”' },
+                { label: 'Identificador', value: me.data.tenant?.slug ?? '—' },
+                { label: 'Moneda de empresa', value: me.data.tenant?.currency ?? '—' },
                 { label: 'Usuario', value: me.data.fullName },
                 { label: 'Correo', value: me.data.email },
                 { label: 'Rol', value: me.data.role },
@@ -1220,10 +1220,10 @@ export function SettingsModule() {
                 </div>
               ))}
             </div>
-          ) : <Notice>No se pudo cargar la informaciÃ³n del espacio de trabajo.</Notice>}
+          ) : <Notice>No se pudo cargar la información del espacio de trabajo.</Notice>}
         </Card>
 
-        <Card title="IntegraciÃ³n y seguridad" subtitle="Estado actual de la plataforma" className="settings-card settings-security-card">
+        <Card title="Integración y seguridad" subtitle="Estado actual de la plataforma" className="settings-card settings-security-card">
           {[
             { icon: ShieldCheck, label: 'Aislamiento de empresa', value: 'Activo', ok: true },
             {
@@ -1233,7 +1233,7 @@ export function SettingsModule() {
               ok: Boolean(status.data?.connected),
             },
             { icon: Settings, label: 'Cifrado de tokens', value: 'AES-256-GCM', ok: true },
-            { icon: CreditCard, label: 'Almacenamiento mÃ¡ximo', value: `${STORAGE_MAX_LABEL} por archivo`, ok: true },
+            { icon: CreditCard, label: 'Almacenamiento máximo', value: `${STORAGE_MAX_LABEL} por archivo`, ok: true },
           ].map((item) => (
             <div key={item.label} className="settings-status-card">
               <span className={`settings-status-icon${item.ok ? ' is-ok' : ''}`}><item.icon size={16} /></span>
@@ -1253,7 +1253,7 @@ export function SettingsModule() {
                 <span className="settings-icon"><MessageCircle size={18} /></span>
                 <div>
                   <strong>Conecta WhatsApp Cloud API</strong>
-                  <p>En Meta, configura esta URL como callback y pega el token de verificaciÃ³n que generes aquÃ­.</p>
+                  <p>En Meta, configura esta URL como callback y pega el token de verificación que generes aquí.</p>
                 </div>
               </div>
               <Field label="URL de callback">
@@ -1265,7 +1265,7 @@ export function SettingsModule() {
                 </div>
               </Field>
               <div className="settings-integration-status">
-                <span>Token de verificaciÃ³n</span>
+                <span>Token de verificación</span>
                 <Pill color={integrations.data.meta.hasVerifyToken ? 'green' : 'orange'}>
                   {integrations.data.meta.hasVerifyToken ? 'Configurado' : 'Pendiente'}
                 </Pill>
@@ -1274,7 +1274,7 @@ export function SettingsModule() {
                 <Notice>
                   <strong>Guarda este token ahora; solo se muestra una vez.</strong>
                   <div className="settings-copy-field settings-token-field">
-                    <input className="input" value={generatedWebhookToken} readOnly aria-label="Token de verificaciÃ³n generado" />
+                    <input className="input" value={generatedWebhookToken} readOnly aria-label="Token de verificación generado" />
                     <button className="btn btn-sm" type="button" onClick={() => void copyToClipboard(generatedWebhookToken, 'Token')}>
                       <Copy size={13} /> Copiar
                     </button>
@@ -1290,7 +1290,7 @@ export function SettingsModule() {
                   rotateWebhookToken.mutate();
                 }}
               >
-                <KeyRound size={14} /> {rotateWebhookToken.isPending ? 'Generandoâ€¦' : integrations.data.meta.hasVerifyToken ? 'Rotar mi token' : 'Generar mi token'}
+                <KeyRound size={14} /> {rotateWebhookToken.isPending ? 'Generando...' : integrations.data.meta.hasVerifyToken ? 'Rotar mi token' : 'Generar mi token'}
               </button>
               <div className="settings-integration-divider" />
               <div className="settings-integration-status">
@@ -1308,11 +1308,11 @@ export function SettingsModule() {
                       autoComplete="new-password"
                       value={metaAppSecret}
                       onChange={(event) => setMetaAppSecret(event.target.value)}
-                      placeholder="Pega el App Secret de tu aplicaciÃ³n"
+                      placeholder="Pega el App Secret de tu aplicación"
                     />
                   </Field>
                   <button className="btn" type="button" disabled={!metaAppSecret.trim() || saveMetaSecret.isPending} onClick={() => saveMetaSecret.mutate()}>
-                    {saveMetaSecret.isPending ? 'Guardandoâ€¦' : 'Guardar App Secret'}
+                    {saveMetaSecret.isPending ? 'Guardando...' : 'Guardar App Secret'}
                   </button>
                 </>
               ) : (
@@ -1320,8 +1320,8 @@ export function SettingsModule() {
               )}
             </div>
           ) : integrations.isError ? (
-            <Notice>{integrations.error instanceof Error ? integrations.error.message : 'No se pudo cargar la configuraciÃ³n de Meta.'}</Notice>
-          ) : <LoadingState label="Cargando configuraciÃ³n de Metaâ€¦" />}
+            <Notice>{integrations.error instanceof Error ? integrations.error.message : 'No se pudo cargar la configuración de Meta.'}</Notice>
+          ) : <LoadingState label="Cargando configuración de Meta..." />}
         </Card>
 
         <Card title="OpenAI" subtitle="Usa una API key propia y elige un modelo GPT disponible" className="settings-card settings-integration-card">
@@ -1337,19 +1337,19 @@ export function SettingsModule() {
               <div className="settings-integration-status">
                 <span>API key</span>
                 <Pill color={integrations.data.openAi.hasApiKey ? 'green' : 'orange'}>
-                  {integrations.data.openAi.keySource === 'workspace' ? 'Configurada aquÃ­' : integrations.data.openAi.keySource === 'server' ? 'Configurada en servidor' : 'Pendiente'}
+                  {integrations.data.openAi.keySource === 'workspace' ? 'Configurada aquí' : integrations.data.openAi.keySource === 'server' ? 'Configurada en servidor' : 'Pendiente'}
                 </Pill>
               </div>
               {isWorkspaceAdmin ? (
                 <>
-                  <Field label="API key de OpenAI" help="Se cifra al guardar. DÃ©jalo vacÃ­o para conservar la clave actual.">
+                  <Field label="API key de OpenAI" help="Se cifra al guardar. Déjalo vacío para conservar la clave actual.">
                     <input
                       className="input"
                       type="password"
                       autoComplete="new-password"
                       value={openAiApiKey}
                       onChange={(event) => setOpenAiApiKey(event.target.value)}
-                      placeholder={integrations.data.openAi.hasApiKey ? 'API key guardada Â· escribe solo para reemplazarla' : 'sk-â€¦'}
+                      placeholder={integrations.data.openAi.hasApiKey ? 'API key guardada · escribe solo para reemplazarla' : 'sk-...'}
                     />
                   </Field>
                   <div className="settings-integration-status">
@@ -1358,7 +1358,7 @@ export function SettingsModule() {
                   </div>
                   <div className="settings-model-actions">
                     <button className="btn" type="button" disabled={loadOpenAiModels.isPending} onClick={() => loadOpenAiModels.mutate()}>
-                      <RefreshCw size={13} /> {loadOpenAiModels.isPending ? 'Consultandoâ€¦' : 'Cargar modelos disponibles'}
+                      <RefreshCw size={13} /> {loadOpenAiModels.isPending ? 'Consultando...' : 'Cargar modelos disponibles'}
                     </button>
                   </div>
                   {availableModels.length ? (
@@ -1370,7 +1370,7 @@ export function SettingsModule() {
                     </Field>
                   ) : null}
                   <button className="btn btn-primary" type="button" disabled={!openAiModel || saveOpenAi.isPending} onClick={() => saveOpenAi.mutate()}>
-                    {saveOpenAi.isPending ? 'Guardandoâ€¦' : 'Guardar configuraciÃ³n de OpenAI'}
+                    {saveOpenAi.isPending ? 'Guardando...' : 'Guardar configuración de OpenAI'}
                   </button>
                   <div className="settings-integration-help">
                     Se listan modelos de texto compatibles detectados para tu API key. ChatGPT Plus es un plan de ChatGPT, no un modelo de API.
@@ -1381,8 +1381,8 @@ export function SettingsModule() {
               )}
             </div>
           ) : integrations.isError ? (
-            <Notice>{integrations.error instanceof Error ? integrations.error.message : 'No se pudo cargar la configuraciÃ³n de OpenAI.'}</Notice>
-          ) : <LoadingState label="Cargando configuraciÃ³n de OpenAIâ€¦" />}
+            <Notice>{integrations.error instanceof Error ? integrations.error.message : 'No se pudo cargar la configuración de OpenAI.'}</Notice>
+          ) : <LoadingState label="Cargando configuración de OpenAI..." />}
         </Card>
       </div>
     </>
@@ -1402,7 +1402,7 @@ type IntegrationSettings = {
   };
 };
 
-/* ------------------------------ FacturaciÃ³n ----------------------------- */
+/* ------------------------------ Facturación ----------------------------- */
 
 type Billing = {
   subscription: Record<string, any> & { planKey: string; status: string };
@@ -1435,32 +1435,32 @@ export function BillingModule() {
   });
 
   if (billing.isLoading) return <LoadingState />;
-  if (!billing.data) return <Notice>No se pudo cargar la informaciÃ³n de facturaciÃ³n.</Notice>;
+  if (!billing.data) return <Notice>No se pudo cargar la información de facturación.</Notice>;
   const data = billing.data;
 
   const usageRows = [
     { key: 'contacts', label: 'Contactos', value: data.usage.contacts, max: data.limits.contacts },
     { key: 'users', label: 'Usuarios', value: data.usage.users, max: data.limits.users },
-    { key: 'campaigns', label: 'CampaÃ±as', value: data.usage.campaigns, max: data.limits.campaigns },
+    { key: 'campaigns', label: 'Campañas', value: data.usage.campaigns, max: data.limits.campaigns },
     { key: 'storageBytes', label: 'Almacenamiento', value: data.usage.storageBytes, max: data.limits.storageBytes },
   ];
 
   return (
     <>
-      <PageHeading eyebrow="Plan y recursos" title="SuscripciÃ³n y facturaciÃ³n" description="Plan contratado, lÃ­mites reales y consumo actual de tu espacio de trabajo." />
+      <PageHeading eyebrow="Plan y recursos" title="Suscripción y facturación" description="Plan contratado, límites reales y consumo actual de tu espacio de trabajo." />
       <div className="grid-2">
-        <Card title="Plan actual" subtitle={`SuscripciÃ³n: ${data.subscription.status}`} action={<CreditCard size={16} style={{ color: '#8b5cf6' }} />}>
+        <Card title="Plan actual" subtitle={`Suscripción: ${data.subscription.status}`} action={<CreditCard size={16} style={{ color: '#8b5cf6' }} />}>
           {data.plan ? (
             <>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
                 <h2 style={{ margin: 0, fontSize: 28, fontWeight: 800 }}>{data.plan.name}</h2>
-                <strong style={{ fontSize: 16 }}>{data.plan.priceAmount ? formatMoney(data.plan.priceAmount, data.plan.currency) : 'â€”'}</strong>
+                <strong style={{ fontSize: 16 }}>{data.plan.priceAmount ? formatMoney(data.plan.priceAmount, data.plan.currency) : '—'}</strong>
               </div>
               <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap', marginTop: 12 }}>
                 {(data.plan.features ?? []).map((feature: string) => <Pill key={feature} color="violet">{feature}</Pill>)}
               </div>
             </>
-          ) : <EmptyState title="Sin plan asignado" description="Selecciona un plan para activar tu suscripciÃ³n." />}
+          ) : <EmptyState title="Sin plan asignado" description="Selecciona un plan para activar tu suscripción." />}
         </Card>
 
         <Card title="Uso del espacio de trabajo" subtitle="Valores reales consultados en la base de datos">
@@ -1478,7 +1478,7 @@ export function BillingModule() {
         </Card>
       </div>
 
-      <Card title="Cambiar de plan" subtitle="El cambio se aplica de inmediato en tu suscripciÃ³n">
+      <Card title="Cambiar de plan" subtitle="El cambio se aplica de inmediato en tu suscripción">
         <div className="grid-3">
           {data.availablePlans.map((plan) => (
             <div key={plan.key} className="glass-subtle" style={{ padding: 14 }}>
@@ -1493,7 +1493,7 @@ export function BillingModule() {
                 className="btn btn-sm"
                 type="button"
                 disabled={data.subscription.planKey === plan.key || changePlan.isPending}
-                onClick={() => { if (window.confirm(`Â¿Cambiar al plan ${plan.name}?`)) changePlan.mutate(plan.key); }}
+                onClick={() => { if (window.confirm(`¿Cambiar al plan ${plan.name}?`)) changePlan.mutate(plan.key); }}
               >
                 {data.subscription.planKey === plan.key ? <><Check size={12} /> Plan actual</> : 'Seleccionar plan'}
               </button>
@@ -1503,9 +1503,9 @@ export function BillingModule() {
                   type="button"
                   style={{ marginTop: 6 }}
                   disabled={sandboxCheckout.isPending}
-                  onClick={() => { if (window.confirm(`Â¿Simular pago sandbox para ${plan.name}?`)) sandboxCheckout.mutate(plan.key); }}
+                  onClick={() => { if (window.confirm(`¿Simular pago sandbox para ${plan.name}?`)) sandboxCheckout.mutate(plan.key); }}
                 >
-                  {sandboxCheckout.isPending ? 'Procesandoâ€¦' : 'Pagar (sandbox)'}
+                  {sandboxCheckout.isPending ? 'Procesando...' : 'Pagar (sandbox)'}
                 </button>
               ) : null}
             </div>
@@ -1513,11 +1513,11 @@ export function BillingModule() {
         </div>
       </Card>
 
-      <Card title="Historial de uso" subtitle="Registros de consumo por perÃ­odo">
+      <Card title="Historial de uso" subtitle="Registros de consumo por período">
         {usage.isLoading ? <LoadingState /> : usage.isError ? (
           <EmptyState
             title="No se pudo cargar el historial de uso"
-            description="Comprueba tu conexiÃ³n e intÃ©ntalo de nuevo."
+            description="Comprueba tu conexión e inténtalo de nuevo."
             action={<button className="btn btn-sm" type="button" onClick={() => usage.refetch()}>Reintentar</button>}
           />
         ) : !usage.data?.length ? (
@@ -1525,12 +1525,12 @@ export function BillingModule() {
         ) : (
           <div className="table-wrap">
             <table className="table">
-              <thead><tr><th>PerÃ­odo</th><th>MÃ©trica</th><th>Cantidad</th></tr></thead>
+              <thead><tr><th>Período</th><th>Métrica</th><th>Cantidad</th></tr></thead>
               <tbody>
                 {usage.data.map((record: any) => (
                   <tr key={record.id}>
                     <td>{formatDate(record.periodStart)}</td>
-                    <td>{record.metric ?? 'â€”'}</td>
+                    <td>{record.metric ?? '—'}</td>
                     <td>{formatNumber(record.quantity ?? record.value ?? 0)}</td>
                   </tr>
                 ))}
@@ -1541,7 +1541,7 @@ export function BillingModule() {
       </Card>
 
       <Notice>
-        <AlertTriangle size={13} /> Los costes reales de Meta (conversaciones y plantillas) dependen del paÃ­s, categorÃ­a y facturaciÃ³n de tu cuenta. Deben consultarse en el panel de facturaciÃ³n de Meta; esta plataforma no los estima ni los inventa.
+        <AlertTriangle size={13} /> Los costes reales de Meta (conversaciones y plantillas) dependen del país, categoría y facturación de tu cuenta. Deben consultarse en el panel de facturación de Meta; esta plataforma no los estima ni los inventa.
       </Notice>
     </>
   );
