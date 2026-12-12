@@ -23,6 +23,8 @@ export function ProfileModule() {
   const coverRef = useRef<HTMLInputElement>(null);
   const avatarRef = useRef<HTMLInputElement>(null);
   const [isEditing, setIsEditing] = useState(false);
+  const [fullName, setFullName] = useState('');
+  const [email, setEmail] = useState('');
 
   const upload = useMutation({
     mutationFn: (file: File) => api.upload('/media', file, { kind: 'image' }),
@@ -165,6 +167,15 @@ export function ProfileModule() {
           <div className="profile-identity-copy">
             <h2>{user.fullName || 'Usuario'}</h2>
             <p>{user.email}</p>
+            {isEditing ? (
+              <button type="button" className="btn btn-link" onClick={() => setIsEditing(false)}>
+                Cancelar
+              </button>
+            ) : (
+              <button type="button" className="btn btn-link" onClick={() => setIsEditing(true)}>
+                Editar perfil
+              </button>
+            )}
             <div className="profile-identity-tags">
               <Pill color="blue"><ShieldCheck size={12} /> {roleLabels[user.role]}</Pill>
               {user.tenant ? <span className="profile-tenant-tag"><Building2 size={12} /> {user.tenant.name}</span> : null}
