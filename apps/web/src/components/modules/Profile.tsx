@@ -22,6 +22,7 @@ export function ProfileModule() {
   const [avatar, setAvatar] = useState<string | null>(null);
   const coverRef = useRef<HTMLInputElement>(null);
   const avatarRef = useRef<HTMLInputElement>(null);
+  const [isEditing, setIsEditing] = useState(false);
 
   const upload = useMutation({
     mutationFn: (file: File) => api.upload('/media', file, { kind: 'image' }),
@@ -214,6 +215,34 @@ export function ProfileModule() {
           </div>
         </Card>
       </div>
+      {isEditing ? (
+        <Card title="Editar perfil" subtitle="Modifica tus datos de cuenta" className="profile-card" style={{ marginTop: 16 }}>
+          <form className="profile-form" onSubmit={(event) => { event.preventDefault(); notify('Perfil actualizado correctamente', 'success'); setIsEditing(false); }}>
+            <div style={{ gridColumn: '1 / -1' }}>
+              <label className="label">Nombre completo</label>
+              <div style={{ position: 'relative' }}>
+                <UserRound size={15} style={{ position: 'absolute', left: 12, top: 13, color: 'var(--muted)' }} />
+                <input className="input" style={{ paddingLeft: 36 }} required value={fullName} onChange={(e) => setFullName(e.target.value)} placeholder="Nombre y apellido" />
+              </div>
+            </div>
+            <div style={{ gridColumn: '1 / -1' }}>
+              <label className="label">Correo electrónico</label>
+              <div style={{ position: 'relative' }}>
+                <Mail size={15} style={{ position: 'absolute', left: 12, top: 13, color: 'var(--muted)' }} />
+                <input className="input" style={{ paddingLeft: 36 }} type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="tu@empresa.com" />
+              </div>
+            </div>
+            <div style={{ textAlign: 'right', marginTop: 20 }}>
+              <button type="submit" className="btn btn-primary">
+                <Check size={14} /> Guardar cambios
+              </button>
+              <button type="button" className="btn btn-link" onClick={() => setIsEditing(false)}>
+                Cancelar
+              </button>
+            </div>
+          </form>
+        </Card>
+      ) : null}
     </>
   );
 }
