@@ -762,9 +762,7 @@ export function AiAgentModule() {
               <Field label="Nombre del agente">
                 <input className="input" value={form.name ?? ''} onChange={(e) => setForm({ ...form, name: e.target.value })} />
               </Field>
-              <Field label="Idioma">
-                <input className="input" value={form.language ?? 'es'} onChange={(e) => setForm({ ...form, language: e.target.value })} placeholder="es" />
-              </Field>
+
               <Field label="Tono">
                 <input className="input" value={form.tone ?? ''} onChange={(e) => setForm({ ...form, tone: e.target.value })} placeholder="amable y profesional" />
               </Field>
@@ -984,6 +982,7 @@ export function SettingsModule() {
   const status = useQuery({ queryKey: ['whatsapp-status'], queryFn: () => api.get<WaStatus>('/whatsapp/status') });
   const [preferredCountry, setPreferredCountry] = useState('BO');
   const [preferredCurrency, setPreferredCurrency] = useState('BOB');
+  const [preferredLanguage, setPreferredLanguage] = useState<'es' | 'en' | 'pt' | 'fr'>('es');
   const [countryQuery, setCountryQuery] = useState('');
   const [metaAppSecret, setMetaAppSecret] = useState('');
   const [openAiApiKey, setOpenAiApiKey] = useState('');
@@ -1000,15 +999,23 @@ export function SettingsModule() {
     if (!me.data) return;
     setPreferredCountry(me.data.preferredCountry);
     setPreferredCurrency(me.data.preferredCurrency);
-  }, [me.data?.preferredCountry, me.data?.preferredCurrency]);
+    const lang = (me.data as any).preferredLanguage || 'es';
+    setPreferredLanguage(lang);
+    document.documentElement.lang = lang;
+    window.localStorage.setItem('sr-lang', lang);
+  }, [me.data?.preferredCountry, me.data?.preferredCurrency, (me.data as any)?.preferredLanguage]);
 
   const savePreferences = useMutation({
-    mutationFn: () => api.put<{ preferredCountry: string; preferredCurrency: string }>('/auth/preferences', {
+    mutationFn: () => api.put<{ preferredCountry: string; preferredCurrency: string; preferredLanguage: 'es' | 'en' | 'pt' | 'fr' }>('/auth/preferences', {
       preferredCountry,
       preferredCurrency,
+      preferredLanguage,
     }),
     onSuccess: (preferences) => {
       queryClient.setQueryData<AuthUser>(['me'], (current) => current ? { ...current, ...preferences } : current);
+      const lang = (preferences as any).preferredLanguage || preferredLanguage || 'es';
+      document.documentElement.lang = lang;
+      window.localStorage.setItem('sr-lang', lang);
       notify('Preferencias guardadas', 'success');
     },
     onError: (error: Error) => notify(error.message, 'error'),
@@ -1073,7 +1080,7 @@ export function SettingsModule() {
   };
 
   const preferencesChanged = Boolean(me.data && (
-    preferredCountry !== me.data.preferredCountry || preferredCurrency !== me.data.preferredCurrency
+    preferredCountry !== me.data.preferredCountry || preferredCurrency !== me.data.preferredCurrency || preferredLanguage !== (((me.data as any).preferredLanguage) || 'es')
   ));
 
   if (me.isLoading) return <LoadingState />;
@@ -1162,6 +1169,38 @@ export function SettingsModule() {
           ) : (
             <Notice>{me.error instanceof Error ? me.error.message : 'No se pudo cargar tu cuenta.'}</Notice>
           )}
+        </Card>
+
+        <Card title="Idioma" subtitle="Cambia el idioma de tu cuenta" className="settings-card">
+          {me.data ? (
+            <div className="settings-preferences">
+              <div className="settings-card-intro">
+                <span className="settings-icon"><Globe2 size={18} /></span>
+                <div>
+                  <strong>Idioma de la interfaz</strong>
+                  <p>Selecciona tu idioma preferido. Se guarda en tu perfil.</p>
+                </div>
+              </div>
+              <div className="settings-locale-fields">
+                <Field label="Idioma">
+                  <select className="select" value={preferredLanguage} onChange={(event) => setPreferredLanguage(event.target.value as 'es' | 'en' | 'pt' | 'fr')}>
+                    <option value="es">Español</option>
+                    <option value="en">English</option>
+                    <option value="pt">Português</option>
+                    <option value="fr">Français</option>
+                  </select>
+                </Field>
+              </div>
+              <div className="settings-save-row">
+                <span className="settings-saved-state">
+                  {preferredLanguage !== (((me.data as any).preferredLanguage) || 'es') ? 'Tienes cambios sin guardar' : 'Idioma guardado'}
+                </span>
+                <button className="btn btn-primary" type="button" onClick={() => savePreferences.mutate()} disabled={savePreferences.isPending || !preferencesChanged}>
+                  <Check size={14} /> {savePreferences.isPending ? 'Guardando...' : 'Guardar idioma'}
+                </button>
+              </div>
+            </div>
+          ) : null}
         </Card>
 
         <Card title="Datos de la empresa" subtitle="InformaciÃ³n de tu espacio de trabajo" className="settings-card">

@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+﻿import { createHash } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { PGlite } from '@electric-sql/pglite';
@@ -24,7 +24,7 @@ if (isDev) {
   } else {
     const dataDir = process.env.PGLITE_DATA_DIR ?? './.data/postgres';
     // npm workspace ejecuta la API desde apps/api; la ruta se resuelve desde la
-    // raíz del monorepo para que los datos nunca queden dentro de una app.
+    // raÃ­z del monorepo para que los datos nunca queden dentro de una app.
     const resolvedDataDir = path.isAbsolute(dataDir)
       ? dataDir
       : path.resolve(__dirname, '../../../', dataDir);
@@ -39,8 +39,8 @@ if (isDev) {
   database = drizzlePostgres(rawClient, { schema });
 }
 
-// El tipo concreto depende del driver elegido en tiempo de ejecución; se
-// mantiene como `any` en el límite del adaptador y se estrecha en cada módulo.
+// El tipo concreto depende del driver elegido en tiempo de ejecuciÃ³n; se
+// mantiene como `any` en el lÃ­mite del adaptador y se estrecha en cada mÃ³dulo.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export const db: any = database;
 export type Database = any;
@@ -55,11 +55,11 @@ export async function raw(statement: string): Promise<void> {
 }
 
 function assertUuid(value: string): void {
-  if (!UUID_RE.test(value)) throw new Error('tenantId inválido');
+  if (!UUID_RE.test(value)) throw new Error('tenantId invÃ¡lido');
 }
 
 /**
- * Ejecuta una unidad de trabajo dentro de una transacción con el contexto de
+ * Ejecuta una unidad de trabajo dentro de una transacciÃ³n con el contexto de
  * tenant aplicado a nivel de base de datos (RLS). Es la barrera de seguridad
  * multiempresa: no depende de filtros de frontend.
  */
@@ -123,6 +123,10 @@ async function isLatestMigrationSchemaComplete(): Promise<boolean> {
       AND EXISTS (
         SELECT 1 FROM information_schema.columns
         WHERE table_schema = 'public' AND table_name = 'users' AND column_name = 'username'
+      )
+      AND EXISTS (
+        SELECT 1 FROM information_schema.columns
+        WHERE table_schema = 'public' AND table_name = 'users' AND column_name = 'preferred_language'
       ) AS complete
   `));
   const rows = Array.isArray(result) ? result : result?.rows ?? [];
@@ -188,3 +192,4 @@ export async function closeDatabase(): Promise<void> {
   if (isDev) await rawClient?.close();
   else await rawClient?.end();
 }
+

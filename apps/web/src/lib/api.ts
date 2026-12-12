@@ -1,9 +1,9 @@
-/**
+﻿/**
  * Cliente HTTP de la web. Todas las peticiones van al mismo backend con
  * credenciales (cookie httpOnly). Nunca se guarda un token en el navegador.
  */
-// En producción todas las llamadas pasan por el proxy mismo-origen de Next.
-// Evita que la cookie HttpOnly quede ligada únicamente al dominio de la API.
+// En producciÃ³n todas las llamadas pasan por el proxy mismo-origen de Next.
+// Evita que la cookie HttpOnly quede ligada Ãºnicamente al dominio de la API.
 const BASE = '';
 
 export class ApiError extends Error {
@@ -33,7 +33,7 @@ async function request<T>(path: string, options: Options = {}): Promise<T> {
       ...(body === undefined ? {} : { body: isForm ? body : JSON.stringify(body) }),
     });
   } catch {
-    throw new ApiError(0, 'No se pudo conectar con la API. Verifica que el servidor esté en marcha.');
+    throw new ApiError(0, 'No se pudo conectar con la API. Verifica que el servidor estÃ© en marcha.');
   }
 
   const contentType = response.headers.get('content-type') ?? '';
@@ -76,6 +76,7 @@ export interface AuthUser {
   fullName: string;
   preferredCountry: string;
   preferredCurrency: string;
+  preferredLanguage: 'es' | 'en' | 'pt' | 'fr';
   tenant: { id: string; name: string; slug: string; currency: string } | null;
 }
 
@@ -136,3 +137,4 @@ export interface Automation {
   actions: Array<{ type: string; value?: string }>;
   enabled: boolean;
 }
+

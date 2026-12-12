@@ -1,4 +1,4 @@
-import { Injectable, ConflictException, NotFoundException, UnauthorizedException } from '@nestjs/common';
+﻿import { Injectable, ConflictException, NotFoundException, UnauthorizedException } from '@nestjs/common';
 import { and, eq } from 'drizzle-orm';
 import bcrypt from 'bcryptjs';
 import {
@@ -20,12 +20,12 @@ export class AuthService {
     const data = registerSchema.parse(input);
     return withPlatform(async (tx) => {
       const existingTenant = await tx.select().from(tenants).where(eq(tenants.slug, data.slug)).limit(1);
-      if (existingTenant.length) throw new ConflictException('El identificador de empresa ya está en uso');
+      if (existingTenant.length) throw new ConflictException('El identificador de empresa ya estÃ¡ en uso');
       const existingUser = await tx.select().from(users).where(eq(users.email, data.email.toLowerCase())).limit(1);
-      if (existingUser.length) throw new ConflictException('El correo ya está registrado');
+      if (existingUser.length) throw new ConflictException('El correo ya estÃ¡ registrado');
       if (data.username) {
         const existingUsername = await tx.select().from(users).where(eq(users.username, data.username)).limit(1);
-        if (existingUsername.length) throw new ConflictException('El nombre de usuario ya está en uso');
+        if (existingUsername.length) throw new ConflictException('El nombre de usuario ya estÃ¡ en uso');
       }
 
       const [tenant] = await tx
@@ -104,9 +104,9 @@ export class AuthService {
           .limit(1);
         user = row;
       }
-      if (!user || user.status !== 'active') throw new UnauthorizedException('Credenciales inválidas');
+      if (!user || user.status !== 'active') throw new UnauthorizedException('Credenciales invÃ¡lidas');
       const ok = await bcrypt.compare(data.password, user.passwordHash);
-      if (!ok) throw new UnauthorizedException('Credenciales inválidas');
+      if (!ok) throw new UnauthorizedException('Credenciales invÃ¡lidas');
 
       let role: Role = 'agent';
       if (user.tenantId) {
@@ -158,12 +158,13 @@ export class AuthService {
         fullName: row?.fullName ?? user.email,
         preferredCountry: row?.preferredCountry ?? 'BO',
         preferredCurrency: row?.preferredCurrency ?? 'BOB',
+        preferredLanguage: row?.preferredLanguage ?? 'es',
         tenant,
       };
     });
   }
 
-  async updatePreferences(userId: string, preferences: { preferredCountry: string; preferredCurrency: string }) {
+  async updatePreferences(userId: string, preferences: { preferredCountry: string; preferredCurrency: string; preferredLanguage: string }) {
     return withPlatform(async (tx) => {
       const [updated] = await tx
         .update(users)
@@ -172,9 +173,11 @@ export class AuthService {
         .returning({
           preferredCountry: users.preferredCountry,
           preferredCurrency: users.preferredCurrency,
+          preferredLanguage: users.preferredLanguage,
         });
       if (!updated) throw new NotFoundException('Usuario no encontrado');
       return updated;
     });
   }
 }
+

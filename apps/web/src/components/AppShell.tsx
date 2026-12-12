@@ -52,6 +52,11 @@ export function AppShell({ section, initialSearch = '', initialSegment = '' }: {
     if (me.isError) router.replace('/login');
   }, [me.isError, router]);
 
+  useEffect(() => {
+    const lang = (me.data as any)?.preferredLanguage || window.localStorage.getItem('sr-lang') || 'es';
+    document.documentElement.lang = lang;
+  }, [me.data]);
+
   useEffect(() => setMenuOpen(false), [section]);
 
   async function logout() {

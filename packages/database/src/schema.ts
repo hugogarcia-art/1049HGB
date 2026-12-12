@@ -1,4 +1,4 @@
-import { sql } from 'drizzle-orm';
+﻿import { sql } from 'drizzle-orm';
 import {
   bigint,
   boolean,
@@ -24,7 +24,7 @@ const timestamps = () => ({
 const tenantRef = () => uuid('tenant_id').notNull();
 
 /* ------------------------------------------------------------------ */
-/* Núcleo SaaS                                                          */
+/* NÃºcleo SaaS                                                          */
 /* ------------------------------------------------------------------ */
 
 export const tenants = pgTable(
@@ -54,6 +54,7 @@ export const users = pgTable(
     passwordHash: text('password_hash').notNull(),
     preferredCountry: text('preferred_country').notNull().default('BO'),
     preferredCurrency: text('preferred_currency').notNull().default('BOB'),
+    preferredLanguage: text('preferred_language').notNull().default('es'),
     isSuperAdmin: boolean('is_super_admin').notNull().default(false),
     status: text('status').notNull().default('active'),
     lastLoginAt: timestamp('last_login_at', { withTimezone: true }),
@@ -447,7 +448,7 @@ export const notes = pgTable(
 );
 
 /* ------------------------------------------------------------------ */
-/* Segmentos y campañas                                                */
+/* Segmentos y campaÃ±as                                                */
 /* ------------------------------------------------------------------ */
 
 export const segments = pgTable(
@@ -680,7 +681,7 @@ export const sales = pgTable(
 );
 
 /* ------------------------------------------------------------------ */
-/* Archivos, auditoría, colas                                          */
+/* Archivos, auditorÃ­a, colas                                          */
 /* ------------------------------------------------------------------ */
 
 export const mediaFiles = pgTable(
@@ -1259,3 +1260,4 @@ export const schema = {
 };
 
 export { sql };
+

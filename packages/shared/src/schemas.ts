@@ -1,4 +1,4 @@
-import { z } from 'zod';
+﻿import { z } from 'zod';
 import {
   CAMPAIGN_STATUSES,
   COMMERCIAL_STAGES,
@@ -22,9 +22,13 @@ export const oauthEmailVerificationSchema = z.object({
   code: z.string().regex(/^[0-9]{6}$/),
 });
 
+export const SUPPORTED_LANGUAGES = ['es', 'en', 'pt', 'fr'] as const;
+export type SupportedLanguage = (typeof SUPPORTED_LANGUAGES)[number];
+
 export const userLocalePreferencesSchema = z.object({
   preferredCountry: z.enum(AMERICAN_COUNTRY_CODES),
   preferredCurrency: z.enum(AMERICAN_CURRENCY_CODES),
+  preferredLanguage: z.enum(SUPPORTED_LANGUAGES).default('es'),
 });
 
 export const localCurrencySchema = z.enum(AMERICAN_CURRENCY_CODES);
@@ -335,3 +339,4 @@ export const saleSchema = z.object({
   verifiedSource: z.string().min(2).max(80),
   attributedCampaignId: z.string().uuid().optional(),
 });
+
