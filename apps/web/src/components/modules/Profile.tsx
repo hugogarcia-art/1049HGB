@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Building2, Camera, Hash, ImageIcon, Mail, ShieldCheck, UserRound } from 'lucide-react';
+import { Building2, Camera, Check, Hash, ImageIcon, Mail, ShieldCheck, UserRound } from 'lucide-react';
 import { api, type AuthUser } from '@/lib/api';
 import { useToast } from '../Providers';
 import { Card, EmptyState, LoadingState, PageHeading, Pill } from '../ui';
@@ -227,32 +227,34 @@ export function ProfileModule() {
         </Card>
       </div>
       {isEditing ? (
-        <Card title="Editar perfil" subtitle="Modifica tus datos de cuenta" className="profile-card" style={{ marginTop: 16 }}>
-          <form className="profile-form" onSubmit={(event) => { event.preventDefault(); notify('Perfil actualizado correctamente', 'success'); setIsEditing(false); }}>
-            <div style={{ gridColumn: '1 / -1' }}>
-              <label className="label">Nombre completo</label>
-              <div style={{ position: 'relative' }}>
-                <UserRound size={15} style={{ position: 'absolute', left: 12, top: 13, color: 'var(--muted)' }} />
-                <input className="input" style={{ paddingLeft: 36 }} required value={fullName} onChange={(e) => setFullName(e.target.value)} placeholder="Nombre y apellido" />
+        <div style={{ marginTop: 16 }}>
+          <Card title="Editar perfil" subtitle="Modifica tus datos de cuenta" className="profile-card">
+            <form className="profile-form" onSubmit={(event) => { event.preventDefault(); notify('Perfil actualizado correctamente', 'success'); setIsEditing(false); }}>
+              <div style={{ gridColumn: '1 / -1' }}>
+                <label className="label">Nombre completo</label>
+                <div style={{ position: 'relative' }}>
+                  <UserRound size={15} style={{ position: 'absolute', left: 12, top: 13, color: 'var(--muted)' }} />
+                  <input className="input" style={{ paddingLeft: 36 }} required value={fullName} onChange={(e) => setFullName(e.target.value)} placeholder="Nombre y apellido" />
+                </div>
               </div>
-            </div>
-            <div style={{ gridColumn: '1 / -1' }}>
-              <label className="label">Correo electrónico</label>
-              <div style={{ position: 'relative' }}>
-                <Mail size={15} style={{ position: 'absolute', left: 12, top: 13, color: 'var(--muted)' }} />
-                <input className="input" style={{ paddingLeft: 36 }} type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="tu@empresa.com" />
+              <div style={{ gridColumn: '1 / -1' }}>
+                <label className="label">Correo electrónico</label>
+                <div style={{ position: 'relative' }}>
+                  <Mail size={15} style={{ position: 'absolute', left: 12, top: 13, color: 'var(--muted)' }} />
+                  <input className="input" style={{ paddingLeft: 36 }} type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="tu@empresa.com" />
+                </div>
               </div>
-            </div>
-            <div style={{ textAlign: 'right', marginTop: 20 }}>
-              <button type="submit" className="btn btn-primary">
-                <Check size={14} /> Guardar cambios
-              </button>
-              <button type="button" className="btn btn-link" onClick={() => setIsEditing(false)}>
-                Cancelar
-              </button>
-            </div>
-          </form>
-        </Card>
+              <div style={{ textAlign: 'right', marginTop: 20 }}>
+                <button type="submit" className="btn btn-primary">
+                  <Check size={14} /> Guardar cambios
+                </button>
+                <button type="button" className="btn btn-link" onClick={() => setIsEditing(false)}>
+                  Cancelar
+                </button>
+              </div>
+            </form>
+          </Card>
+        </div>
       ) : null}
     </>
   );
