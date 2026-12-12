@@ -783,9 +783,6 @@ export function AiAgentModule() {
                   <label style={{ display: 'flex', gap: 8, alignItems: 'center' }}><input type="checkbox" checked={Boolean(form.requireOptIn)} onChange={(e) => setForm({ ...form, requireOptIn: e.target.checked })} />Exigir opt-in antes de vender</label>
                 </div>
               </Field>
-              <Field label="Palabras STOP (coma)" full>
-                <input className="input" value={(form.stopKeywords ?? []).join(', ')} onChange={(e) => setForm({ ...form, stopKeywords: e.target.value.split(',').map((s) => s.trim()).filter(Boolean) })} />
-              </Field>
               <Field label="Palabras para derivar a humano (coma)" full>
                 <input className="input" value={(form.handoffKeywords ?? []).join(', ')} onChange={(e) => setForm({ ...form, handoffKeywords: e.target.value.split(',').map((s) => s.trim()).filter(Boolean) })} />
               </Field>
@@ -987,6 +984,7 @@ export function SettingsModule() {
   const status = useQuery({ queryKey: ['whatsapp-status'], queryFn: () => api.get<WaStatus>('/whatsapp/status') });
   const [preferredCountry, setPreferredCountry] = useState('BO');
   const [preferredCurrency, setPreferredCurrency] = useState('BOB');
+  const [countryQuery, setCountryQuery] = useState('');
   const [metaAppSecret, setMetaAppSecret] = useState('');
   const [openAiApiKey, setOpenAiApiKey] = useState('');
   const [openAiModel, setOpenAiModel] = useState('');
@@ -1101,7 +1099,14 @@ export function SettingsModule() {
                 </div>
               </div>
               <div className="settings-locale-fields">
-                <Field label="PaÃ­s">
+                <Field label="País">
+                  <input
+                    className="input"
+                    placeholder="Buscar país..."
+                    value={countryQuery}
+                    onChange={(event) => setCountryQuery(event.target.value)}
+                    style={{ marginBottom: 8 }}
+                  />
                   <select
                     className="select"
                     value={preferredCountry}
@@ -1112,13 +1117,25 @@ export function SettingsModule() {
                       setPreferredCurrency(country.defaultCurrency);
                     }}
                   >
-                    {['NorteamÃ©rica', 'CentroamÃ©rica', 'Caribe', 'SudamÃ©rica'].map((region) => (
-                      <optgroup key={region} label={region}>
-                        {AMERICAN_COUNTRIES.filter((country) => country.region === region).map((country) => (
-                          <option key={country.code} value={country.code}>{country.name}</option>
-                        ))}
-                      </optgroup>
-                    ))}
+                    {['Norteamérica', 'Centroamérica', 'Caribe', 'Sudamérica'].map((region) => {
+                      const q = countryQuery.trim().toLowerCase();
+                      const items = AMERICAN_COUNTRIES
+                        .filter((country) => country.region === region)
+                        .filter((country) => !q || country.name.toLowerCase().includes(q) || country.code.toLowerCase().includes(q));
+                      if (!items.length) return null;
+                      return (
+                        <optgroup key={region} label={region}>
+                          {items.map((country) => (
+                            <option key={country.code} value={country.code}>{country.name}</option>
+                          ))}
+                        </optgroup>
+                      );
+                    })}
+                    {(() => {
+                      const q = countryQuery.trim().toLowerCase();
+                      const hasAny = !q || AMERICAN_COUNTRIES.some((country) => country.name.toLowerCase().includes(q) || country.code.toLowerCase().includes(q));
+                      return hasAny ? null : <option value="" disabled>No se encontraron países</option>;
+                    })()}
                   </select>
                 </Field>
                 <Field label="Moneda local">
