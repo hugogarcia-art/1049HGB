@@ -141,6 +141,21 @@ export class WorkspaceController {
     return this.paymentService.listPayments(requireTenant(user));
   }
 
+  @Get('billing/payments/export.csv')
+  async exportPaymentsCsv(@CurrentUser() user: AuthUser, @Res() res: Response) {
+    const data = await this.paymentService.listPayments(requireTenant(user));
+    const escape = (value: unknown) => `"${String(value ?? '').replace(/"/g, '""')}"`;
+    const header = 'referencia,plan,monto,moneda,estado,proveedor,fecha_pago,cliente\n';
+    const rows = (data ?? [])
+      .map((p: any) =>
+        [p.reference, p.planKey, p.amount, p.currency, p.status, p.provider, p.paidAt ?? p.createdAt, p.metadata?.actorId ?? '']
+          .map(escape)
+          .join(','),
+      )
+      .join('\n');
+    res.type('text/csv').send(header + rows);
+  }
+
   @Post('billing/checkout')
   checkout(@CurrentUser() user: AuthUser, @Body() body: { planKey: string; provider?: string }) {
     return this.paymentService.createCheckout(requireTenant(user), body.planKey, body.provider ?? 'qr', user.id, user.email);

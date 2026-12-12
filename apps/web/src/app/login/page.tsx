@@ -33,7 +33,7 @@ export default function LoginPage() {
     }
     if (oauthError) {
       const messages: Record<string, string> = {
-        account_required: 'No encontramos una cuenta con ese correo. Crea tu cuenta gratis y luego vuelve a iniciar sesión.',
+        account_required: 'No encontré una cuenta con ese correo. Crea tu cuenta gratis y luego vuelve a iniciar sesión.',
         cancelled: 'Se canceló el inicio de sesión. Puedes intentarlo otra vez.',
         state: 'La autorización expiró o no coincide. Inicia el proceso nuevamente.',
         setup: 'El inicio social o el envío de correo aún no está configurado en el servidor.',

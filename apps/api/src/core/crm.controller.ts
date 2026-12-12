@@ -235,6 +235,21 @@ export class CrmController {
     return this.crm.runAutomations(requireTenant(user));
   }
 
+  @Get('campaigns/export.csv')
+  async exportCampaignsCsv(@CurrentUser() user: AuthUser, @Res() res: Response) {
+    const data = await this.crm.listCampaigns(requireTenant(user));
+    const escape = (value: unknown) => `"${String(value ?? '').replace(/"/g, '""')}"`;
+    const header = 'nombre,estado,presupuesto,moneda,contactos,enviados,entregados,leidos,creado_en\n';
+    const rows = (data ?? [])
+      .map((c: any) =>
+        [c.name, c.status, c.budgetAmount, c.currency, c.recipientCount ?? 0, c.sentCount ?? 0, c.deliveredCount ?? 0, c.readCount ?? 0, c.createdAt]
+          .map(escape)
+          .join(','),
+      )
+      .join('\n');
+    res.type('text/csv').send(header + rows);
+  }
+
   @Get('tasks')
   tasks(@CurrentUser() user: AuthUser) {
     return this.crm.listTasks(requireTenant(user));
