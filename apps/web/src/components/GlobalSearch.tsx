@@ -5,12 +5,14 @@ import { useRouter } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import { Search, X } from 'lucide-react';
 import { api, type Paged } from '@/lib/api';
+import { useI18n } from '@/lib/i18n';
 import { Card, LoadingState } from './ui';
 
 type Result = { type: string; id: string; title: string; subtitle: string; href: string };
 
 export function GlobalSearch() {
   const router = useRouter();
+  const { t } = useI18n();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);

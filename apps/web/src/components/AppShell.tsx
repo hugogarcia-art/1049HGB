@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { api, type AuthUser } from '@/lib/api';
 import { useTheme, useToast } from './Providers';
+import { useI18n, normalizeLang } from '@/lib/i18n';
 import { initials } from '@/lib/format';
 import { SECTIONS } from '@/lib/sections';
 import { DashboardModule } from './modules/Dashboard';
@@ -39,6 +40,7 @@ export function AppShell({ section, initialSearch = '', initialSegment = '' }: {
   const queryClient = useQueryClient();
   const { theme, toggle } = useTheme();
   const { notify } = useToast();
+  const { t, lang, setLang } = useI18n();
   const [menuOpen, setMenuOpen] = useState(false);
   const [search, setSearch] = useState('');
 
@@ -53,9 +55,9 @@ export function AppShell({ section, initialSearch = '', initialSegment = '' }: {
   }, [me.isError, router]);
 
   useEffect(() => {
-    const lang = (me.data as any)?.preferredLanguage || window.localStorage.getItem('sr-lang') || 'es';
-    document.documentElement.lang = lang;
-  }, [me.data]);
+    const next = normalizeLang((me.data as any)?.preferredLanguage || window.localStorage.getItem('sr-lang') || 'es');
+    setLang(next);
+  }, [me.data, setLang]);
 
   useEffect(() => setMenuOpen(false), [section]);
 
@@ -147,10 +149,10 @@ export function AppShell({ section, initialSearch = '', initialSegment = '' }: {
           </div>
         </div>
 
-        <nav className="sidebar-nav" aria-label="Navegación principal">
+        <nav className="sidebar-nav" aria-label={t('common.mainNav')}>
           {groups.map((group) => (
             <div key={group}>
-              <div className="sidebar-section">{group}</div>
+              <div className="sidebar-section">{t(`nav.group.${group}`, group)}</div>
               {visibleSections.filter((item) => item.group === group).map((item) => {
                 const Icon = item.icon;
                 const active = item.slug === section;
@@ -166,7 +168,7 @@ export function AppShell({ section, initialSearch = '', initialSegment = '' }: {
                     }}
                   >
                     <Icon size={16} />
-                    <span>{item.label}</span>
+                    <span>{t(`nav.${item.slug}.label`, item.label)}</span>
                   </a>
                 );
               })}
@@ -181,7 +183,7 @@ export function AppShell({ section, initialSearch = '', initialSegment = '' }: {
               <div style={{ fontSize: 11, fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{user.fullName}</div>
               <div style={{ fontSize: 9, color: 'var(--muted)', textTransform: 'capitalize' }}>{user.role}</div>
             </div>
-            <button type="button" className="btn btn-sm" onClick={logout} title="Cerrar sesión" aria-label="Cerrar sesión">
+            <button type="button" className="btn btn-sm" onClick={logout} title="Cerrar sesión" aria-label={t('common.logout')}>
               <LogOut size={13} />
             </button>
           </div>
@@ -200,7 +202,7 @@ export function AppShell({ section, initialSearch = '', initialSegment = '' }: {
           </button>
           <div style={{ minWidth: 0, flex: 1 }}>
             <div className="eyebrow">{current.group}</div>
-            <div style={{ fontSize: 13, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{current.label}</div>
+            <div style={{ fontSize: 13, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{t(`nav.${current.slug}.label`, current.label)}</div>
           </div>
           <form className="search-box desktop-only" onSubmit={submitSearch}>
             <Search size={14} />
@@ -221,7 +223,7 @@ export function AppShell({ section, initialSearch = '', initialSegment = '' }: {
               notify(`Tema ${theme === 'dark' ? 'claro' : 'oscuro'} activado`);
             }}
             aria-label="Cambiar tema"
-            title="Cambiar tema"
+            title={t('common.changeTheme')}
           >
             {theme === 'dark' ? <Sun size={15} /> : <Moon size={15} />}
           </button>

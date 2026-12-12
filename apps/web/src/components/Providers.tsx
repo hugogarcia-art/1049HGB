@@ -1,6 +1,7 @@
 'use client';
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { I18nProvider } from '@/lib/i18n';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { CheckCircle2, X, XCircle } from 'lucide-react';
 
@@ -59,6 +60,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
     <QueryClientProvider client={queryClient}>
       <ThemeContext.Provider value={themeValue}>
         <ToastContext.Provider value={toastValue}>
+          <I18nProvider>
           {children}
           <div className="toast-stack">
             {toasts.map((toast) => (
@@ -82,6 +84,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
               </div>
             ))}
           </div>
+          </I18nProvider>
         </ToastContext.Provider>
       </ThemeContext.Provider>
     </QueryClientProvider>

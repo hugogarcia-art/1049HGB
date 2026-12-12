@@ -31,6 +31,7 @@ import { api, type AuthUser } from '@/lib/api';
 import { bytes, formatDate, formatMoney, formatNumber, STORAGE_MAX_LABEL, WHATSAPP_LIMITS } from '@/lib/format';
 import { AMERICAN_COUNTRIES, AMERICAN_CURRENCIES } from '@sr/shared';
 import { useToast } from '../Providers';
+import { useI18n, normalizeLang } from '@/lib/i18n';
 import { Bar, Card, EmptyState, Field, LoadingState, Modal, Notice, PageHeading, Pill } from '../ui';
 
 declare global {
@@ -977,6 +978,7 @@ export function ProductsModule() {
 }
 export function SettingsModule() {
   const { notify } = useToast();
+  const { t, setLang } = useI18n();
   const queryClient = useQueryClient();
   const me = useQuery({ queryKey: ['me'], queryFn: () => api.get<AuthUser>('/auth/me') });
   const status = useQuery({ queryKey: ['whatsapp-status'], queryFn: () => api.get<WaStatus>('/whatsapp/status') });
@@ -999,10 +1001,9 @@ export function SettingsModule() {
     if (!me.data) return;
     setPreferredCountry(me.data.preferredCountry);
     setPreferredCurrency(me.data.preferredCurrency);
-    const lang = (me.data as any).preferredLanguage || 'es';
+    const lang = normalizeLang((me.data as any).preferredLanguage || 'es');
     setPreferredLanguage(lang);
-    document.documentElement.lang = lang;
-    window.localStorage.setItem('sr-lang', lang);
+    setLang(lang);
   }, [me.data?.preferredCountry, me.data?.preferredCurrency, (me.data as any)?.preferredLanguage]);
 
   const savePreferences = useMutation({
@@ -1013,10 +1014,9 @@ export function SettingsModule() {
     }),
     onSuccess: (preferences) => {
       queryClient.setQueryData<AuthUser>(['me'], (current) => current ? { ...current, ...preferences } : current);
-      const lang = (preferences as any).preferredLanguage || preferredLanguage || 'es';
-      document.documentElement.lang = lang;
-      window.localStorage.setItem('sr-lang', lang);
-      notify('Preferencias guardadas', 'success');
+      const lang = normalizeLang((preferences as any).preferredLanguage || preferredLanguage || 'es');
+      setLang(lang);
+      notify(t('settings.saved'), 'success');
     },
     onError: (error: Error) => notify(error.message, 'error'),
   });
@@ -1087,9 +1087,9 @@ export function SettingsModule() {
 
   return (
     <>
-      <PageHeading eyebrow="Espacio de trabajo" title="Configuración" description="Personaliza tu ubicación y moneda, y consulta la información de tu empresa." />
+      <PageHeading eyebrow={t('settings.eyebrow')} title={t('settings.title')} description={t('settings.description')} />
       <div className="settings-grid">
-        <Card title="Preferencias regionales" subtitle="Configuración personal de tu cuenta" className="settings-card">
+        <Card title={t('settings.regional.title')} subtitle={t('settings.regional.subtitle')} className="settings-card">
           {me.data ? (
             <form
               className="settings-preferences"
@@ -1101,15 +1101,15 @@ export function SettingsModule() {
               <div className="settings-card-intro">
                 <span className="settings-icon"><Globe2 size={18} /></span>
                 <div>
-                  <strong>Tu región, a tu manera</strong>
-                  <p>El país y la moneda son preferencias individuales; no cambian la configuración de otros usuarios.</p>
+                  <strong>{t('settings.regional.heading')}</strong>
+                  <p>{t('settings.regional.help')}</p>
                 </div>
               </div>
               <div className="settings-locale-fields">
-                <Field label="País">
+                <Field label={t('settings.country')}>
                   <input
                     className="input"
-                    placeholder="Buscar país..."
+                    placeholder={t('settings.searchCountry')}
                     value={countryQuery}
                     onChange={(event) => setCountryQuery(event.target.value)}
                     style={{ marginBottom: 8 }}
@@ -1141,11 +1141,11 @@ export function SettingsModule() {
                     {(() => {
                       const q = countryQuery.trim().toLowerCase();
                       const hasAny = !q || AMERICAN_COUNTRIES.some((country) => country.name.toLowerCase().includes(q) || country.code.toLowerCase().includes(q));
-                      return hasAny ? null : <option value="" disabled>No se encontraron países</option>;
+                      return hasAny ? null : <option value="" disabled>{t('settings.noCountries')}</option>;
                     })()}
                   </select>
                 </Field>
-                <Field label="Moneda local">
+                <Field label={t('settings.currency')}>
                   <select className="select" value={preferredCurrency} onChange={(event) => setPreferredCurrency(event.target.value)}>
                     {AMERICAN_CURRENCIES.map((currency) => (
                       <option key={currency.code} value={currency.code}>{currency.code} · {currency.name}</option>
@@ -1155,14 +1155,14 @@ export function SettingsModule() {
               </div>
               <div className="settings-preference-note">
                 <MapPin size={14} />
-                <span>La moneda se usa como valor predeterminado para tus nuevos movimientos. Los reportes separan monedas y no hacen conversiones automáticas.</span>
+                <span>{t('settings.currencyNote')}</span>
               </div>
               <div className="settings-save-row">
                 <span className="settings-saved-state">
-                  {preferencesChanged ? 'Tienes cambios sin guardar' : 'Preferencias guardadas'}
+                  {preferencesChanged ? t('settings.unsaved') : t('settings.saved')}
                 </span>
                 <button className="btn btn-primary" type="submit" disabled={!preferencesChanged || savePreferences.isPending}>
-                  <Check size={14} /> {savePreferences.isPending ? 'Guardando...' : 'Guardar preferencias'}
+                  <Check size={14} /> {savePreferences.isPending ? t('settings.saving') : t('settings.savePreferences')}
                 </button>
               </div>
             </form>
@@ -1171,19 +1171,19 @@ export function SettingsModule() {
           )}
         </Card>
 
-        <Card title="Idioma" subtitle="Cambia el idioma de tu cuenta" className="settings-card">
+        <Card title={t('settings.language.title')} subtitle={t('settings.language.subtitle')} className="settings-card">
           {me.data ? (
             <div className="settings-preferences">
               <div className="settings-card-intro">
                 <span className="settings-icon"><Globe2 size={18} /></span>
                 <div>
-                  <strong>Idioma de la interfaz</strong>
-                  <p>Selecciona tu idioma preferido. Se guarda en tu perfil.</p>
+                  <strong>{t('settings.language.heading')}</strong>
+                  <p>{t('settings.language.help')}</p>
                 </div>
               </div>
               <div className="settings-locale-fields">
-                <Field label="Idioma">
-                  <select className="select" value={preferredLanguage} onChange={(event) => setPreferredLanguage(event.target.value as 'es' | 'en' | 'pt' | 'fr')}>
+                <Field label={t('settings.language.field')}>
+                  <select className="select" value={preferredLanguage} onChange={(event) => { const next = event.target.value as 'es' | 'en' | 'pt' | 'fr'; setPreferredLanguage(next); setLang(next); }}>
                     <option value="es">Español</option>
                     <option value="en">English</option>
                     <option value="pt">Português</option>
@@ -1193,26 +1193,26 @@ export function SettingsModule() {
               </div>
               <div className="settings-save-row">
                 <span className="settings-saved-state">
-                  {preferredLanguage !== (((me.data as any).preferredLanguage) || 'es') ? 'Tienes cambios sin guardar' : 'Idioma guardado'}
+                  {preferredLanguage !== (((me.data as any).preferredLanguage) || 'es') ? t('settings.unsaved') : t('settings.language.saved')}
                 </span>
                 <button className="btn btn-primary" type="button" onClick={() => savePreferences.mutate()} disabled={savePreferences.isPending || !preferencesChanged}>
-                  <Check size={14} /> {savePreferences.isPending ? 'Guardando...' : 'Guardar idioma'}
+                  <Check size={14} /> {savePreferences.isPending ? t('settings.saving') : t('settings.language.save')}
                 </button>
               </div>
             </div>
           ) : null}
         </Card>
 
-        <Card title="Datos de la empresa" subtitle="Información de tu espacio de trabajo" className="settings-card">
+        <Card title={t('settings.company.title')} subtitle={t('settings.company.subtitle')} className="settings-card">
           {me.data ? (
             <div className="settings-company-list">
               {[
-                { label: 'Empresa', value: me.data.tenant?.name ?? 'Sin espacio de trabajo' },
-                { label: 'Identificador', value: me.data.tenant?.slug ?? '—' },
-                { label: 'Moneda de empresa', value: me.data.tenant?.currency ?? '—' },
-                { label: 'Usuario', value: me.data.fullName },
-                { label: 'Correo', value: me.data.email },
-                { label: 'Rol', value: me.data.role },
+                { label: t('settings.company.name'), value: me.data.tenant?.name ?? t('settings.company.noWorkspace') },
+                { label: t('settings.company.slug'), value: me.data.tenant?.slug ?? '—' },
+                { label: t('settings.company.currency'), value: me.data.tenant?.currency ?? '—' },
+                { label: t('settings.company.user'), value: me.data.fullName },
+                { label: t('settings.company.email'), value: me.data.email },
+                { label: t('settings.company.role'), value: me.data.role },
               ].map((item) => (
                 <div key={item.label} className="settings-company-row">
                   <span>{item.label}</span>
@@ -1242,7 +1242,7 @@ export function SettingsModule() {
             </div>
           ))}
           <div className="settings-security-note">
-            Las credenciales guardadas en el espacio de trabajo se cifran y nunca se vuelven a mostrar.
+            {t('settings.security.note')}
           </div>
         </Card>
 
@@ -1253,10 +1253,10 @@ export function SettingsModule() {
                 <span className="settings-icon"><MessageCircle size={18} /></span>
                 <div>
                   <strong>Conecta WhatsApp Cloud API</strong>
-                  <p>En Meta, configura esta URL como callback y pega el token de verificación que generes aquí.</p>
+                  <p>{t('settings.webhook.help')}</p>
                 </div>
               </div>
-              <Field label="URL de callback">
+              <Field label={t('settings.webhook.callback')}>
                 <div className="settings-copy-field">
                   <input className="input" value={integrations.data.meta.callbackUrl} readOnly aria-label="URL de callback de Meta" />
                   <button className="btn btn-sm" type="button" onClick={() => void copyToClipboard(integrations.data!.meta.callbackUrl, 'URL de callback')}>
@@ -1290,13 +1290,13 @@ export function SettingsModule() {
                   rotateWebhookToken.mutate();
                 }}
               >
-                <KeyRound size={14} /> {rotateWebhookToken.isPending ? 'Generando...' : integrations.data.meta.hasVerifyToken ? 'Rotar mi token' : 'Generar mi token'}
+                <KeyRound size={14} /> {rotateWebhookToken.isPending ? t('settings.webhook.generating') : integrations.data.meta.hasVerifyToken ? t('settings.webhook.rotate') : t('settings.webhook.generate')}
               </button>
               <div className="settings-integration-divider" />
               <div className="settings-integration-status">
                 <span>App Secret</span>
                 <Pill color={integrations.data.meta.appSecretSource === 'none' ? 'orange' : 'green'}>
-                  {integrations.data.meta.appSecretSource === 'workspace' ? 'Del espacio de trabajo' : integrations.data.meta.appSecretSource === 'server' ? 'Del servidor' : 'No configurado'}
+                  {integrations.data.meta.appSecretSource === 'workspace' ? t('settings.openai.keyConfiguredWorkspace') : integrations.data.meta.appSecretSource === 'server' ? 'Del servidor' : 'No configurado'}
                 </Pill>
               </div>
               {isWorkspaceAdmin ? (
@@ -1330,12 +1330,12 @@ export function SettingsModule() {
               <div className="settings-card-intro">
                 <span className="settings-icon"><KeyRound size={18} /></span>
                 <div>
-                  <strong>Inteligencia artificial del espacio</strong>
-                  <p>La API key y el modelo se comparten con las herramientas de IA del espacio de trabajo.</p>
+                  <strong>{t('settings.openai.heading')}</strong>
+                  <p>{t('settings.openai.help')}</p>
                 </div>
               </div>
               <div className="settings-integration-status">
-                <span>API key</span>
+                <span>{t('settings.openai.key')}</span>
                 <Pill color={integrations.data.openAi.hasApiKey ? 'green' : 'orange'}>
                   {integrations.data.openAi.keySource === 'workspace' ? 'Configurada aquí' : integrations.data.openAi.keySource === 'server' ? 'Configurada en servidor' : 'Pendiente'}
                 </Pill>
@@ -1373,7 +1373,7 @@ export function SettingsModule() {
                     {saveOpenAi.isPending ? 'Guardando...' : 'Guardar configuración de OpenAI'}
                   </button>
                   <div className="settings-integration-help">
-                    Se listan modelos de texto compatibles detectados para tu API key. ChatGPT Plus es un plan de ChatGPT, no un modelo de API.
+                    {t('settings.openai.note')}
                   </div>
                 </>
               ) : (

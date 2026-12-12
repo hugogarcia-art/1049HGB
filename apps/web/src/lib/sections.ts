@@ -37,7 +37,7 @@ export const SECTIONS: Section[] = [
   { slug: 'remarketing', label: 'Remarketing', group: 'Remarketing', description: 'Audiencias elegibles y recuperación', icon: RotateCcw },
   { slug: 'automatizaciones', label: 'Automatizaciones', group: 'Remarketing', description: 'Reglas de seguimiento automático', icon: Workflow },
   { slug: 'segmentos', label: 'Segmentos', group: 'Remarketing', description: 'Audiencias dinámicas por condiciones', icon: SlidersHorizontal },
-  { slug: 'analitica', label: 'Analítica', group: 'Inteligencia', description: 'Rendimiento, conversiones y Series', icon: ChartNoAxesCombined },
+  { slug: 'analitica', label: 'Analítica', group: 'Inteligencia', description: 'Rendimiento, conversiones y series', icon: ChartNoAxesCombined },
   { slug: 'archivos', label: 'Archivos multimedia', group: 'Operaciones', description: 'Imágenes, videos, documentos y PDF', icon: FolderOpen },
   { slug: 'whatsapp', label: 'WhatsApp', group: 'Operaciones', description: 'Cuenta, números, plantillas y calidad', icon: MessageCircle },
   { slug: 'agente-ia', label: 'Agente IA', group: 'Operaciones', description: 'Agente de ventas 24/7 que responde y envía multimedia', icon: Bot },

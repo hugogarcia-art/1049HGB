@@ -2,6 +2,7 @@
 
 import type { LucideIcon } from 'lucide-react';
 import { AlertTriangle, Inbox, Loader2, X } from 'lucide-react';
+import { useI18n } from '@/lib/i18n';
 
 export function PageHeading({
   eyebrow,
@@ -97,11 +98,13 @@ export function SoftPill({ children, color = '#3b82f6' }: { children: React.Reac
   );
 }
 
-export function LoadingState({ label = 'Cargando datos reales…' }: { label?: string }) {
+export function LoadingState({ label }: { label?: string }) {
+  const { t } = useI18n();
+  const text = label ?? t('common.loadingRealData');
   return (
     <div className="loading">
       <Loader2 className="spinner" />
-      {label}
+      {text}
     </div>
   );
 }
