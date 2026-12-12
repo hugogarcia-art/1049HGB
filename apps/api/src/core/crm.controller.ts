@@ -250,6 +250,16 @@ export class CrmController {
     return this.crm.createProduct(requireTenant(user), body);
   }
 
+  @Patch('products/:id')
+  updateProduct(@CurrentUser() user: AuthUser, @Param('id') id: string, @Body() body: any) {
+    return this.crm.updateProduct(requireTenant(user), id, body);
+  }
+
+  @Delete('products/:id')
+  deleteProduct(@CurrentUser() user: AuthUser, @Param('id') id: string) {
+    return this.crm.deleteProduct(requireTenant(user), id);
+  }
+
   @Get('team')
   team(@CurrentUser() user: AuthUser) {
     return this.crm.listTeam(requireTenant(user));

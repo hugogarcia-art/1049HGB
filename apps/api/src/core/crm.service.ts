@@ -628,4 +628,30 @@ export class CrmService {
       return rows.map((row: any) => ({ ...row, role: memberships.find((m: any) => m.userId === row.id)?.roleKey }));
     });
   }
+
+  async updateProduct(tenantId: string, id: string, input: any) {
+    return withTenant(tenantId, async (tx) => {
+      const [updated] = await tx
+        .update(products)
+        .set({
+          name: input.name,
+          sku: input.sku,
+          description: input.description,
+          price: input.price != null ? String(input.price) : undefined,
+          currency: input.currency,
+          active: input.active,
+          updatedAt: new Date(),
+        })
+        .where(and(eq(products.id, id), eq(products.tenantId, tenantId)))
+        .returning();
+      return updated;
+    });
+  }
+
+  async deleteProduct(tenantId: string, id: string) {
+    return withTenant(tenantId, async (tx) => {
+      await tx.delete(products).where(and(eq(products.id, id), eq(products.tenantId, tenantId)));
+      return { ok: true };
+    });
+  }
 }
