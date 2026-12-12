@@ -35,6 +35,16 @@ export function ProfileModule() {
     onError: (error: Error) => notify(error.message, 'error'),
   });
 
+  const saveProfileMutation = useMutation({
+    mutationFn: (data: { fullName: string; email: string }) => api.put('/auth/profile', data),
+    onSuccess: () => {
+      notify('Perfil actualizado correctamente', 'success');
+      setIsEditing(false);
+      queryClient.invalidateQueries({ queryKey: ['me'] });
+    },
+    onError: (error: Error) => notify(error.message, 'error'),
+  });
+
   useEffect(() => {
     return () => {
       if (cover) URL.revokeObjectURL(cover);
@@ -229,7 +239,10 @@ export function ProfileModule() {
       {isEditing ? (
         <div style={{ marginTop: 16 }}>
           <Card title="Editar perfil" subtitle="Modifica tus datos de cuenta" className="profile-card">
-            <form className="profile-form" onSubmit={(event) => { event.preventDefault(); notify('Perfil actualizado correctamente', 'success'); setIsEditing(false); }}>
+            <form className="profile-form" onSubmit={(event) => {
+      event.preventDefault();
+      saveProfileMutation.mutate({ fullName: fullName, email: email });
+    }}>
               <div style={{ gridColumn: '1 / -1' }}>
                 <label className="label">Nombre completo</label>
                 <div style={{ position: 'relative' }}>
