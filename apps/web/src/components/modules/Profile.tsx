@@ -36,7 +36,7 @@ export function ProfileModule() {
   });
 
   const saveProfileMutation = useMutation({
-    mutationFn: (data: { fullName: string; email: string }) => api.put('/auth/profile', data),
+    mutationFn: (data: { fullName: string; email: string }) => api.put('/auth/preferences', data),
     onSuccess: () => {
       notify('Perfil actualizado correctamente', 'success');
       setIsEditing(false);

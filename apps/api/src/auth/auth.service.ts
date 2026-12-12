@@ -164,16 +164,25 @@ export class AuthService {
     });
   }
 
-  async updatePreferences(userId: string, preferences: { preferredCountry: string; preferredCurrency: string; preferredLanguage: string }) {
+  async updatePreferences(userId: string, preferences: { preferredCountry?: string; preferredCurrency?: string; preferredLanguage?: string; fullName?: string; email?: string }) {
     return withPlatform(async (tx) => {
+      const updateData: Record<string, unknown> = {};
+      if (preferences.preferredCountry) updateData.preferredCountry = preferences.preferredCountry;
+      if (preferences.preferredCurrency) updateData.preferredCurrency = preferences.preferredCurrency;
+      if (preferences.preferredLanguage) updateData.preferredLanguage = preferences.preferredLanguage;
+      if (preferences.fullName) updateData.fullName = preferences.fullName;
+      if (preferences.email) updateData.email = preferences.email;
+      updateData.updatedAt = new Date();
       const [updated] = await tx
         .update(users)
-        .set({ ...preferences, updatedAt: new Date() })
+        .set(updateData)
         .where(eq(users.id, userId))
         .returning({
           preferredCountry: users.preferredCountry,
           preferredCurrency: users.preferredCurrency,
           preferredLanguage: users.preferredLanguage,
+          fullName: users.fullName,
+          email: users.email,
         });
       if (!updated) throw new NotFoundException('Usuario no encontrado');
       return updated;
