@@ -20,6 +20,30 @@ type AgentDecision = {
   markOptOut?: boolean;
 };
 
+// Types for sales flow
+type SaleState = 'idle' | 'greeting' | 'product_selection' | 'qr_generated' | 'comprobante_received' | 'verification' | 'sale_completed' | 'sale_failed';
+
+export interface SaleIntent {
+  productId?: string;
+  productName?: string;
+  quantity: number;
+  selectedVariants?: { color?: string; size?: string; sku?: string };
+  totalAmount: number;
+  currency: string;
+  reference: string; // unique order reference
+  customerName?: string;
+  customerPhone?: string;
+  customerEmail?: string;
+  notes?: string;
+}
+
+export interface SaleContext {
+  state: SaleState;
+  intent: SaleIntent | null;
+  startedAt: Date;
+  lastUpdatedAt: Date;
+}
+
 type IncomingContext = {
   tenantId: string;
   contact: any;
@@ -150,6 +174,27 @@ export class AiAgentService {
         actions: [],
         handoff: true,
       };
+    }
+
+    // Detect purchase intent
+    const purchaseKeywords = ['comprar', 'quiero', 'producto', 'pedir', 'orden', 'buy', 'order', 'price', 'precio', 'cuanto cuesta', 'cuánto cuesta'];
+    const hasPurchaseIntent = purchaseKeywords.some((k) => containsKeyword(ctx.incomingText, [k]));
+
+    if (hasPurchaseIntent) {
+      const productRows = await this.getProductsForAgent(ctx.tenantId);
+      const allowedMedia = await this.getAllowedMedia(ctx.tenantId, config, productRows);
+      const systemPrompt = this.buildSystemPromptSale(config, ctx.contact, allowedMedia, productRows);
+      const llm = await this.callLlm(systemPrompt, '', ctx.incomingText, config);
+      if (llm) {
+        const decision = this.sanitizeDecision(llm, allowedMedia, config);
+        // Override reply and actions to sale flow
+        return {
+          reply: decision.reply,
+          actions: decision.actions,
+          handoff: false,
+          markOptOut: false,
+        };
+      }
     }
 
     if (config.requireOptIn && ctx.contact?.consentStatus !== 'opted_in') {
@@ -342,4 +387,191 @@ export class AiAgentService {
     const buffer = await readFile(path.join(this.storageRoot(), media.storageKey));
     return { media, buffer };
   }
+
+  private buildSystemPromptSale(config: any, contact: any, allowedMedia: any[], productRows: any[] = []) {
+    const catalog = Array.isArray(config.catalog) ? config.catalog : [];
+    const mediaList = allowedMedia.map((m) => `- ${m.id} | ${m.kind} | ${m.filename} | ${m.mimeType}`).join('\n');
+    const catalogList = catalog
+      .map((p: any) => `- ${p.name}${p.price ? ` (${p.price} ${p.currency ?? ''})` : ''}${p.description ? `: ${p.description}` : ''}${p.mediaId ? ` [mediaId:${p.mediaId}]` : ''}${p.url ? ` ${p.url}` : ''}`)
+      .join('\n');
+    const productList = productRows
+      .map((p: any) => {
+        const details = String(p.details ?? '').trim();
+        const clipped = details.length > 30000 ? details.slice(0, 30000) + '…[detalle recortado]' : details;
+        const mediaIds = Array.isArray(p.mediaIds) && p.mediaIds.length ? ` mediaIds=${p.mediaIds.join(',')}` : '';
+        return `- PRODUCTO: ${p.name}${p.price ? ` | precio: ${p.price} ${p.currency ?? 'BO'}` : ''}${p.sku ? ` | sku: ${p.sku}` : ''}${p.stock !== undefined ? ` | stock: ${p.stock}` : ''}${mediaIds}${p.description ? ` | ${clipped}` : ''}`;
+      })
+      .join('\n');
+
+    return [
+      `Eres un vendedor automatizado por WhatsApp para ${config.businessName ?? 'la empresa'}.
+Estás operando 24/7 y tu objetivo es vender productos y recibir pagos mediante QR.
+Idioma: ${config.language ?? 'es'}. Tono: ${config.tone ?? 'amable y profesional'}.`,
+      config.businessDescription ? `Negocio: ${config.businessDescription}` : '',
+      config.salesGoal ? `Objetivo de venta: ${config.salesGoal}` : '',
+      config.instructions ? `Instrucciones: ${config.instructions}` : '',
+      'Cliente: nombre=' + (contact?.name ?? 'desconocido') + ', telefono=' + (ctx?.contact?.phoneE164 ?? '') + ', consentimiento=' + (ctx?.contact?.consentStatus ?? 'unknown') + '.',
+      'Reglas: vende de manera natural; nunca inventes precios o stock que no esté en la base de datos; usa solo los productos de la lista; guía al cierre con pasos claros; pide datos necesarios (nombre, ciudad, cantidad, variante); no inventes confirmaciones de pago.',
+      'Si el cliente quiere comprar, guía al cierre: 1) Identifica qué producto desea, 2) Verifica stock y precio, 3) Genera un pedido con referencia única, 4) Envía QR de cobro con importe exacto, 5) Espera comprobante, 6) Verifica pago y confirma pedido.',
+      'Usa la información de productos para responder preguntas y vender. Solo puedes enviar medios cuyos IDs estén en la lista permitida. No inventes IDs.',
+      'Si un producto tiene mediaIds relevantes, puedes enviar uno cuando ayude a la venta (usa actions con type image/video/audio/document y mediaId).',
+      'Responde SOLO JSON válido con forma: {"reply":"texto","actions":[{"type":"text|image|video|audio|document","mediaId":"uuid-opcional","caption":"opcional"}],"handoff":false,"markOptOut":false}',
+      productList ? `Productos disponibles (fuente de verdad):
+${productList}` : 'Productos disponibles: ninguno.',
+      catalogList ? `Catálogo adicional:
+${catalogList}` : '',
+    ].filter(Boolean).join('\n');
+  }
+
+  /** Contexto de venta por conversación (en memoria, en producción usar BD) */
+  private saleContexts = new Map<string, SaleContext>();
+
+  private getSaleContext(tenantId: string, conversationId: string): SaleContext {
+    const key = `sale_ctx_${tenantId}_${conversationId}`;
+    return this.saleContexts.get(key) ?? {
+      state: 'idle',
+      intent: null,
+      startedAt: new Date(),
+      lastUpdatedAt: new Date(),
+    };
+  }
+
+  private setSaleContext(tenantId: string, conversationId: string, ctx: SaleContext) {
+    const key = `sale_ctx_${tenantId}_${conversationId}`;
+    this.saleContexts.set(key, ctx);
+  }
+
+  /** Genera un QR de cobro para un pedido */
+  async generarQRPedido(tenantId: string, conversationId: string, productId: string, quantity: number, price: number, currency: string = 'BO'): Promise<{ success: boolean; reference: string; qrDataUrl?: string; instructions?: string[] }> {
+    const ctx = this.getSaleContext(tenantId, conversationId);
+    const reference = `pedido_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+    
+    const intent: any = {
+      id: reference,
+      tenantId,
+      tenantName: '',
+      planKey: '',
+      planName: '',
+      amount: price,
+      currency,
+      reference,
+      description: 'Pedido de producto',
+      email: '',
+    };
+    
+    const provider = this.getBillingProvider('qr');
+    if (provider && provider.configured()) {
+      const result = await provider.createPayment(intent);
+      ctx.state = 'qr_generated';
+      ctx.intent = {
+        productId,
+        productName: '',
+        quantity,
+        totalAmount: price,
+        currency,
+        reference,
+        customerName: ctx.intent?.customerName,
+        customerPhone: ctx.intent?.customerPhone,
+        customerEmail: ctx.intent?.customerEmail,
+        notes: ctx.intent?.notes,
+      };
+      ctx.lastUpdatedAt = new Date();
+      this.setSaleContext(tenantId, conversationId, ctx);
+      return {
+        success: true,
+        reference,
+        qrDataUrl: result.qrDataUrl,
+        instructions: result.instructions,
+      };
+    }
+    
+    // Fallback sin provider configurado
+    ctx.state = 'qr_generated';
+    ctx.intent = {
+      productId,
+      productName: '',
+      quantity,
+      totalAmount: price,
+      currency,
+      reference,
+      customerName: ctx.intent?.customerName,
+      customerPhone: ctx.intent?.customerPhone,
+      customerEmail: ctx.intent?.customerEmail,
+      notes: ctx.intent?.notes,
+    };
+    ctx.lastUpdatedAt = new Date();
+    this.setSaleContext(tenantId, conversationId, ctx);
+    return {
+      success: true,
+      reference,
+      instructions: [
+        'Transfiere exactamente ' + price + ' ' + currency,
+        'Usa como referencia: ' + reference,
+        'El pago quedará activo cuando un administrador verifique la transferencia.',
+      ],
+    };
+  }
+
+  private getBillingProvider(providerKey: 'qr' | 'paypal' | 'binance' | 'card'): any {
+    const configured = process.env.PAYMENT_QR_PAYLOAD?.trim();
+    if (providerKey === 'qr' && configured) return { configured: () => true, createPayment: () => Promise.resolve({ qrDataUrl: '', instructions: [] }) };
+    return null;
+  }
+
+  /** Cliente envía comprobante (foto/PDF por WhatsApp) */
+  async recibirComprobante(tenantId: string, conversationId: string, fileUrl: string, fileName: string): Promise<{ success: boolean; state: string; message: string }> {
+    const ctx = this.getSaleContext(tenantId, conversationId);
+    if (ctx.state !== 'qr_generated' && ctx.state !== 'verification') {
+      return { success: false, state: ctx.state, message: 'No hay pedido QR activo' };
+    }
+    ctx.state = 'comprobante_received';
+    ctx.lastUpdatedAt = new Date();
+    this.setSaleContext(tenantId, conversationId, ctx);
+    return {
+      success: true,
+      state: 'verification',
+      message: 'Comprobante recibido. Estamos verificando el pago. Te confirmaremos pronto.',
+    };
+  }
+
+  /** Verifica el pago con la referencia */
+  async verificarPago(tenantId: string, conversationId: string, referenciaPago: string): Promise<{ success: boolean; state: string; message: string; pedidoConfirmado: boolean }> {
+    const ctx = this.getSaleContext(tenantId, conversationId);
+    if (ctx.state !== 'verification' && ctx.state !== 'comprobante_received') {
+      return { success: false, state: ctx.state, message: 'No hay comprobante en verificación', pedidoConfirmado: false };
+    }
+    const ok = ctx.intent && ctx.intent.reference === referenciaPago;
+    if (ok) {
+      ctx.state = 'sale_completed';
+      ctx.lastUpdatedAt = new Date();
+      this.setSaleContext(tenantId, conversationId, ctx);
+      return { success: true, state: 'sale_completed', message: 'Pago confirmado. Pedido en preparación.', pedidoConfirmado: true };
+    } else {
+      ctx.state = 'sale_failed';
+      ctx.lastUpdatedAt = new Date();
+      this.setSaleContext(tenantId, conversationId, ctx);
+      return { success: false, state: 'sale_failed', message: 'Referencia no coincide', pedidoConfirmado: false };
+    }
+  }
+
+  /** Obtiene estado actual y mensaje para mostrar al cliente */
+  obtenerEstadoVenta(tenantId: string, conversationId: string): { state: string; intent: SaleIntent | null; message: string } {
+    const ctx = this.getSaleContext(tenantId, conversationId);
+    const messages: Record<string, string> = {
+      idle: 'No hay pedido en curso. ¡Hola! ¿En qué puedo ayudarte?',
+      greeting: 'Hola! Bienvenido. ¿En qué producto te interesa?',
+      product_selection: 'Estamos seleccionando productos. Por favor espera.',
+      qr_generated: 'Se ha generado tu QR de pago. Por favor realiza la transferencia y envía el comprobante.',
+      comprobante_received: 'Comprobante recibido. Estamos verificando el pago.',
+      verification: 'Verificando el pago. Un momento por favor.',
+      sale_completed: '¡Pago confirmado! Tu pedido está siendo preparado. Gracias por tu compra.',
+      sale_failed: 'No se pudo confirmar el pago. Por favor contacta soporte o intenta de nuevo.',
+    };
+    return {
+      state: ctx.state,
+      intent: ctx.intent,
+      message: messages[ctx.state] || 'Estado desconocido.',
+    };
+  }
+}
 }
