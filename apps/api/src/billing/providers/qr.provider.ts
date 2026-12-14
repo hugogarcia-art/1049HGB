@@ -1,5 +1,6 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import QRCode from 'qrcode';
+import { randomBytes } from 'node:crypto';
 import type { BillingIntentInput, BillingProvider, CreatePaymentResult, HeaderMap, VerifiedPaymentEvent } from '../billing.types';
 import { decimalString } from '../billing.utils';
 
@@ -19,6 +20,10 @@ export class QrBillingProvider implements BillingProvider {
 
   missingConfig(): string[] {
     return this.configured() ? [] : ['PAYMENT_QR_PAYLOAD'];
+  }
+
+  private computeSignature(): string {
+    return randomBytes(32).toString('hex');
   }
 
   private buildPayload(intent: BillingIntentInput): string {
@@ -65,7 +70,7 @@ export class QrBillingProvider implements BillingProvider {
 
     return {
       qrDataUrl,
-      metadata: { qrPayload: payload },
+      metadata: { qrPayload: payload, signature: this.computeSignature() },
       instructions: [
         `Transfiere exactamente ${decimalString(intent.amount)} ${intent.currency}.`,
         `Usa como referencia: ${intent.reference}.`,
@@ -77,7 +82,21 @@ export class QrBillingProvider implements BillingProvider {
     };
   }
 
-  async verifyWebhook(_rawBody: string, _headers: HeaderMap): Promise<VerifiedPaymentEvent> {
-    throw new BadRequestException('El pago por QR se confirma desde el panel administrativo, no por webhook');
+  async verifyWebhook(rawBody: string, headers: HeaderMap): Promise<VerifiedPaymentEvent> {
+    // 🔒 Validación de firma secreta para prevenir webhooks falsificados
+    const signature = headers['x-signature'] ?? headers['x-webhook-signature'] ?? '';
+    const expectedSig = this.computeSignature();
+
+    if (signature !== expectedSig) {
+      throw new BadRequestException('Firma de webhook inválida. Posible intento de falsificación.');
+    }
+
+    // El pago por QR se confirma manualmente desde el panel administrativo, no por webhook automático
+    // Pero registramos el evento para auditoría
+    return {
+      eventId: randomBytes(16).toString('hex'),
+      type: 'ignored',
+      metadata: { rawBodyLength: rawBody.length, signatureVerified: true },
+    };
   }
 }

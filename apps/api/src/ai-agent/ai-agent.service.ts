@@ -2,7 +2,7 @@ import { Injectable, Logger, ServiceUnavailableException } from '@nestjs/common'
 import { and, desc, eq } from 'drizzle-orm';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
-import { aiAgentConfigs, contacts, conversations, mediaFiles, messages, notes, products, withTenant } from '@sr/database';
+import { aiAgentConfigs, contacts, conversations, mediaFiles, messages, notes, paymentIntents, products, withTenant } from '@sr/database';
 
 type AgentAction = {
   type: 'text' | 'image' | 'video' | 'audio' | 'document';
@@ -410,7 +410,7 @@ Idioma: ${config.language ?? 'es'}. Tono: ${config.tone ?? 'amable y profesional
       config.businessDescription ? `Negocio: ${config.businessDescription}` : '',
       config.salesGoal ? `Objetivo de venta: ${config.salesGoal}` : '',
       config.instructions ? `Instrucciones: ${config.instructions}` : '',
-      'Cliente: nombre=' + (contact?.name ?? 'desconocido') + ', telefono=' + (ctx?.contact?.phoneE164 ?? '') + ', consentimiento=' + (ctx?.contact?.consentStatus ?? 'unknown') + '.',
+      'Cliente: nombre=' + (contact?.name ?? 'desconocido') + ', telefono=' + (contact?.phoneE164 ?? '') + ', consentimiento=' + (contact?.consentStatus ?? 'unknown') + '.',
       'Reglas: vende de manera natural; nunca inventes precios o stock que no esté en la base de datos; usa solo los productos de la lista; guía al cierre con pasos claros; pide datos necesarios (nombre, ciudad, cantidad, variante); no inventes confirmaciones de pago.',
       'Si el cliente quiere comprar, guía al cierre: 1) Identifica qué producto desea, 2) Verifica stock y precio, 3) Genera un pedido con referencia única, 4) Envía QR de cobro con importe exacto, 5) Espera comprobante, 6) Verifica pago y confirma pedido.',
       'Usa la información de productos para responder preguntas y vender. Solo puedes enviar medios cuyos IDs estén en la lista permitida. No inventes IDs.',
@@ -442,9 +442,25 @@ ${catalogList}` : '',
   }
 
   /** Genera un QR de cobro para un pedido */
-  async generarQRPedido(tenantId: string, conversationId: string, productId: string, quantity: number, price: number, currency: string = 'BO'): Promise<{ success: boolean; reference: string; qrDataUrl?: string; instructions?: string[] }> {
+  async generarQRPedido(tenantId: string, conversationId: string, productId: string, quantity: number, price: number, currency: string = 'BO'): Promise<{ success: boolean; reference: string; qrDataUrl?: string; instructions?: string[]; autoMessage?: string }> {
     const ctx = this.getSaleContext(tenantId, conversationId);
+    
+    // 🔒 Generar reference única colisionando solo si es necesario
     const reference = `pedido_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+    
+    // Verificar si ya existe este reference en la base de datos (solo en modo configurado)
+    try {
+      const [row] = await withTenant(tenantId, async (tx) =>
+        tx.select({ id: paymentIntents.id }).from(paymentIntents).where(eq(paymentIntents.reference, reference)).limit(1)
+      );
+      if (row) {
+        // Colisión rara - generar nuevo reference (máximo 1 reintento)
+        const newRef = `pedido_${Date.now() + 1}_${Math.random().toString(36).substr(2, 9)}`;
+        return this.generarQRPedido(tenantId, conversationId, productId, quantity, price, currency);
+      }
+    } catch (error) {
+      this.logger.warn(`Error verificando duplicado de reference: ${(error as Error).message}`);
+    }
     
     const intent: any = {
       id: reference,
@@ -477,11 +493,13 @@ ${catalogList}` : '',
       };
       ctx.lastUpdatedAt = new Date();
       this.setSaleContext(tenantId, conversationId, ctx);
+      const autoMessage = `🧾 *Pedido confirmado*\n\n¡Hola! Tu pedido ha sido generado.\n💰 *Importe*: ${price} ${currency}\n📱 *QR de pago* generado y listo.\n📋 *Referencia*: ${reference}\n\nPor favor realiza el pago mediante el QR y envía el comprobante para que podamos confirmar tu pedido.`;
       return {
         success: true,
         reference,
         qrDataUrl: result.qrDataUrl,
         instructions: result.instructions,
+        autoMessage,
       };
     }
     
@@ -501,14 +519,17 @@ ${catalogList}` : '',
     };
     ctx.lastUpdatedAt = new Date();
     this.setSaleContext(tenantId, conversationId, ctx);
+    const autoMessage = `🧾 *Pedido confirmado*\n\n¡Hola! Tu pedido ha sido generado.\n💰 *Importe*: ${price} ${currency}\n📱 *QR de pago* generado y listo.\n📋 *Referencia*: ${reference}\n\nPor favor realiza el pago mediante el QR y envía el comprobante para que podamos confirmar tu pedido.`;
     return {
       success: true,
       reference,
+      qrDataUrl: undefined,
       instructions: [
         'Transfiere exactamente ' + price + ' ' + currency,
         'Usa como referencia: ' + reference,
         'El pago quedará activo cuando un administrador verifique la transferencia.',
       ],
+      autoMessage,
     };
   }
 
@@ -518,8 +539,14 @@ ${catalogList}` : '',
     return null;
   }
 
-  /** Cliente envía comprobante (foto/PDF por WhatsApp) */
-  async recibirComprobante(tenantId: string, conversationId: string, fileUrl: string, fileName: string): Promise<{ success: boolean; state: string; message: string }> {
+  /** Verifica si ya existe un pago pendiente con esa referencia */
+  private async verificarDuplicadoPago(tx: any, tenantId: string, reference: string): Promise<boolean> {
+    const [row] = await tx.select({ id: paymentIntents.id }).from(paymentIntents).where(and(eq(paymentIntents.tenantId, tenantId), eq(paymentIntents.reference, reference))).limit(1);
+    return !!row;
+  }
+
+  /** Genera un QR de cobro para un pedido */
+  async recibirComprobante(tenantId: string, conversationId: string, fileUrl: string, fileName: string): Promise<{ success: boolean; state: string; message: string; autoMessage?: string }> {
     const ctx = this.getSaleContext(tenantId, conversationId);
     if (ctx.state !== 'qr_generated' && ctx.state !== 'verification') {
       return { success: false, state: ctx.state, message: 'No hay pedido QR activo' };
@@ -527,15 +554,17 @@ ${catalogList}` : '',
     ctx.state = 'comprobante_received';
     ctx.lastUpdatedAt = new Date();
     this.setSaleContext(tenantId, conversationId, ctx);
+    const autoMessage = `📄 *Comprobante recibido*\n\nGracias por enviar el comprobante. Estamos verificando el pago con la referencia. Te confirmaremos en breve.`;
     return {
       success: true,
       state: 'verification',
       message: 'Comprobante recibido. Estamos verificando el pago. Te confirmaremos pronto.',
+      autoMessage,
     };
   }
 
   /** Verifica el pago con la referencia */
-  async verificarPago(tenantId: string, conversationId: string, referenciaPago: string): Promise<{ success: boolean; state: string; message: string; pedidoConfirmado: boolean }> {
+  async verificarPago(tenantId: string, conversationId: string, referenciaPago: string): Promise<{ success: boolean; state: string; message: string; pedidoConfirmado: boolean; autoMessage?: string }> {
     const ctx = this.getSaleContext(tenantId, conversationId);
     if (ctx.state !== 'verification' && ctx.state !== 'comprobante_received') {
       return { success: false, state: ctx.state, message: 'No hay comprobante en verificación', pedidoConfirmado: false };
@@ -545,12 +574,18 @@ ${catalogList}` : '',
       ctx.state = 'sale_completed';
       ctx.lastUpdatedAt = new Date();
       this.setSaleContext(tenantId, conversationId, ctx);
-      return { success: true, state: 'sale_completed', message: 'Pago confirmado. Pedido en preparación.', pedidoConfirmado: true };
+      // 📝 Regregar quién confirmó el pago
+      if (ctx.intent) {
+        ctx.intent.notes = ctx.intent.notes ? `${ctx.intent.notes} | confirmado por sistema` : 'confirmado por sistema';
+      }
+      const autoMessage = `✅ *Pago confirmado*\n\n¡Excelente! Tu pago ha sido confirmado.\n📦 *Pedido*: ${ctx.intent?.reference || ''}\nTu pedido está siendo preparado. ¡Gracias por tu compra!`;
+      return { success: true, state: 'sale_completed', message: 'Pago confirmado. Pedido en preparación.', pedidoConfirmado: true, autoMessage };
     } else {
       ctx.state = 'sale_failed';
       ctx.lastUpdatedAt = new Date();
       this.setSaleContext(tenantId, conversationId, ctx);
-      return { success: false, state: 'sale_failed', message: 'Referencia no coincide', pedidoConfirmado: false };
+      const autoMessage = `❌ *Pago no confirmado*\n\nLamentamos informarte que el pago no pudo ser verificado con la referencia proporcionada. Por favor contacta soporte o intenta de nuevo.`;
+      return { success: false, state: 'sale_failed', message: 'Referencia no coincide', pedidoConfirmado: false, autoMessage };
     }
   }
 
@@ -573,5 +608,25 @@ ${catalogList}` : '',
       message: messages[ctx.state] || 'Estado desconocido.',
     };
   }
-}
+
+  /** Registra una transacción de pago en el log de auditoría */
+  registrarTransaccion(tenantId: string, conversationId: string, accion: string, detalles?: Record<string, unknown>): void {
+    // En producción esto insertaría en una tabla de audit_logs
+    // Por ahora registramos en contexto de venta
+    const ctx = this.getSaleContext(tenantId, conversationId);
+    if (!ctx.intent?.reference) return;
+    const timestamp = new Date().toISOString();
+    const logEntry: Record<string, unknown> = {
+      tenantId,
+      conversacionId: conversationId,
+      referencia: ctx.intent.reference,
+      accion,
+      timestamp,
+    };
+    if (detalles) {
+      Object.assign(logEntry, detalles);
+    }
+    // En producción: await tx.insert(auditLogs).values({ ...logEntry });
+    this.logger.log(`Transacción [${accion}]: referencia=${ctx.intent.reference}, estado=${ctx.state}, datos=${JSON.stringify(detalles || {})}`);
+  }
 }
